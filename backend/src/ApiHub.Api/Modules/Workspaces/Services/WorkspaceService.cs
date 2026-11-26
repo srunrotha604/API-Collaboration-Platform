@@ -1,6 +1,7 @@
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
+using WorkspaceMemberEntity = ApiHub.Api.Models.WorkspaceMember;
 using Microsoft.EntityFrameworkCore;
 
 namespace ApiHub.Api.Modules.Workspaces.Services;
@@ -23,16 +24,27 @@ public class WorkspaceService(AppDbContext db)
             counter++;
         }
 
+        var now = DateTime.UtcNow;
+
         var workspace = new Workspace
         {
             Name = name,
             Slug = slug,
             OwnerId = ownerId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        var ownerMembership = new WorkspaceMemberEntity
+        {
+            WorkspaceId = workspace.Id,
+            UserId = ownerId,
+            Role = "Owner",
+            JoinedAt = now
         };
 
         db.Workspaces.Add(workspace);
+        db.WorkspaceMembers.Add(ownerMembership);
 
         await db.SaveChangesAsync();
 

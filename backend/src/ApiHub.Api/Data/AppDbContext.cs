@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Identity.Models;
+using ApiHub.Api.Modules.Workspaces.Models;
 
 namespace ApiHub.Api.Data;
 
@@ -11,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+    public DbSet<WorkspaceInvitation> WorkspaceInvitations => Set<WorkspaceInvitation>();
     public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<CollectionFolder> CollectionFolders => Set<CollectionFolder>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
@@ -69,6 +71,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany()
              .HasForeignKey(wm => wm.UserId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── WorkspaceInvitation ─────────────────────────────────────────────
+        builder.Entity<WorkspaceInvitation>(e =>
+        {
+            e.HasKey(x => x.Id);
+
+            e.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.InvitedByUserId).IsRequired();
+
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.WorkspaceId, x.Email });
+            e.HasIndex(x => x.ExpiresAt);
+
+            e.HasOne<Workspace>()
+             .WithMany()
+             .HasForeignKey(x => x.WorkspaceId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne<ApplicationUser>()
+             .WithMany()
+             .HasForeignKey(x => x.InvitedByUserId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── Collection ──────────────────────────────────────────────────────

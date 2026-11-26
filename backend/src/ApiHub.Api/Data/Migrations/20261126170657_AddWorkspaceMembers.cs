@@ -11,6 +11,15 @@ namespace ApiHub.Api.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Drop FKs before dropping the PK they depend on
+            migrationBuilder.DropForeignKey(
+                name: "FK_WorkspaceMembers_AspNetUsers_UserId",
+                table: "WorkspaceMembers");
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_WorkspaceMembers_Workspaces_WorkspaceId",
+                table: "WorkspaceMembers");
+
             migrationBuilder.DropPrimaryKey(
                 name: "PK_WorkspaceMembers",
                 table: "WorkspaceMembers");
@@ -43,6 +52,23 @@ namespace ApiHub.Api.Data.Migrations
                 table: "WorkspaceMembers",
                 columns: new[] { "WorkspaceId", "UserId" },
                 unique: true);
+
+            // Re-add the FK constraints
+            migrationBuilder.AddForeignKey(
+                name: "FK_WorkspaceMembers_AspNetUsers_UserId",
+                table: "WorkspaceMembers",
+                column: "UserId",
+                principalTable: "AspNetUsers",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Cascade);
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_WorkspaceMembers_Workspaces_WorkspaceId",
+                table: "WorkspaceMembers",
+                column: "WorkspaceId",
+                principalTable: "Workspaces",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Cascade);
         }
 
         /// <inheritdoc />
