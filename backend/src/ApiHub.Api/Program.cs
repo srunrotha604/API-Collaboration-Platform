@@ -19,6 +19,7 @@ using ApiHub.Api.Modules.Identity.Endpoints;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
 using ApiHub.Api.Modules.Workspaces.Endpoints;
+using ApiHub.Api.Modules.Workspaces.Models;
 using ApiHub.Api.Modules.Workspaces.Services;
 
 // Bootstrap logger — catches startup errors before full Serilog config loads
@@ -184,6 +185,43 @@ try
 
     api.MapGroup("/workspaces")
         .MapWorkspaceEndpoints();
+
+    api.MapPost("/workspace-invitations/accept", async (
+        AcceptWorkspaceInvitationRequest request,
+        ICurrentUserService currentUser,
+        WorkspaceInvitationService invitationService
+    ) =>
+    {
+        if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            return Results.Unauthorized();
+
+        try
+        {
+            var workspaceId = await invitationService.AcceptInvitationAsync(
+                request.Token,
+                currentUser.UserId
+            );
+
+            return Results.Ok(new
+            {
+                message = "Invitation accepted successfully.",
+                workspaceId
+            });
+        }
+        catch (KeyNotFoundException)
+        {
+            return Results.NotFound(new { message = "Invitation not found." });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Results.Forbid();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { message = ex.Message });
+        }
+    })
+    .RequireAuthorization();
 
     api.MapGet("/info", () => Results.Ok(new
     {

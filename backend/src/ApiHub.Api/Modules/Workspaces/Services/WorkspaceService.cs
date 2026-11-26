@@ -58,6 +58,172 @@ public class WorkspaceService(AppDbContext db)
         );
     }
 
+    public async Task<bool> UpdateMemberRoleAsync(
+        Guid workspaceId,
+        string targetUserId,
+        string requestingUserId,
+        string newRole)
+    {
+        var requester = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == requestingUserId);
+
+        if (requester is null || requester.Role != "Owner")
+        {
+            throw new UnauthorizedAccessException(
+                "Only the workspace owner can change member roles."
+            );
+        }
+
+        var target = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == targetUserId);
+
+        if (target is null)
+        {
+            return false;
+        }
+
+        if (target.Role == "Owner")
+        {
+            throw new InvalidOperationException(
+                "The workspace owner's role cannot be changed here."
+            );
+        }
+
+        if (newRole != "Admin" && newRole != "Member")
+        {
+            throw new ArgumentException(
+                "Role must be Admin or Member."
+            );
+        }
+
+        target.Role = newRole;
+
+        await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<bool> LeaveWorkspaceAsync(
+        Guid workspaceId,
+        string userId)
+    {
+        var membership = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == userId);
+
+        if (membership is null)
+        {
+            return false;
+        }
+
+        if (membership.Role == "Owner")
+        {
+            throw new InvalidOperationException(
+                "The workspace owner must transfer ownership before leaving."
+            );
+        }
+
+        db.WorkspaceMembers.Remove(membership);
+
+        await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<bool> RemoveMemberAsync(
+        Guid workspaceId,
+        string targetUserId,
+        string requestingUserId)
+    {
+        var requester = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == requestingUserId);
+
+        if (requester is null)
+        {
+            throw new UnauthorizedAccessException(
+                "You do not have access to this workspace."
+            );
+        }
+
+        if (requester.Role != "Owner" &&
+            requester.Role != "Admin")
+        {
+            throw new UnauthorizedAccessException(
+                "You cannot remove workspace members."
+            );
+        }
+
+        var target = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == targetUserId);
+
+        if (target is null)
+        {
+            return false;
+        }
+
+        if (target.Role == "Owner")
+        {
+            throw new InvalidOperationException(
+                "The workspace owner cannot be removed."
+            );
+        }
+
+        if (requester.Role == "Admin" &&
+            target.Role == "Admin")
+        {
+            throw new UnauthorizedAccessException(
+                "Admins cannot remove other admins."
+            );
+        }
+
+        db.WorkspaceMembers.Remove(target);
+
+        await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<List<WorkspaceMemberResponse>> ListMembersAsync(
+        Guid workspaceId,
+        string requestingUserId)
+    {
+        var isMember = await db.WorkspaceMembers
+            .AnyAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == requestingUserId);
+
+        if (!isMember)
+        {
+            throw new UnauthorizedAccessException(
+                "You do not have access to this workspace."
+            );
+        }
+
+        return await (
+            from membership in db.WorkspaceMembers.AsNoTracking()
+            join user in db.Users.AsNoTracking()
+                on membership.UserId equals user.Id
+            where membership.WorkspaceId == workspaceId
+            orderby membership.JoinedAt
+            select new WorkspaceMemberResponse(
+                user.Id,
+                user.Email ?? string.Empty,
+                user.DisplayName,
+                membership.Role,
+                membership.JoinedAt
+            )
+        ).ToListAsync();
+    }
+
     public async Task<bool> DeleteAsync(
         Guid workspaceId,
         string userId)

@@ -1,12 +1,18 @@
+using System.Data;
 using ApiHub.Api.Data;
+using ApiHub.Api.Models;
+using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using WorkspaceMemberEntity = ApiHub.Api.Models.WorkspaceMember;
 
 namespace ApiHub.Api.Modules.Workspaces.Services;
 
 public class WorkspaceInvitationService(
     AppDbContext db,
-    WorkspaceInvitationTokenService tokenService)
+    WorkspaceInvitationTokenService tokenService,
+    UserManager<ApplicationUser> userManager)
 {
     public async Task<InvitationResponse?> InviteAsync(
         Guid workspaceId,
@@ -87,6 +93,160 @@ public class WorkspaceInvitationService(
             generated.Invitation.ExpiresAt,
             generated.RawToken
         );
+    }
+
+    public async Task<Guid> AcceptInvitationAsync(
+        string rawToken,
+        string userId)
+    {
+        if (string.IsNullOrWhiteSpace(rawToken))
+        {
+            throw new InvalidOperationException(
+                "Invitation token is required."
+            );
+        }
+
+        var tokenHash =
+            WorkspaceInvitationTokenService.HashToken(rawToken);
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable
+            );
+
+        var invitation = await db.WorkspaceInvitations
+            .FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+
+        if (invitation is null)
+        {
+            throw new KeyNotFoundException(
+                "Invitation not found."
+            );
+        }
+
+        if (invitation.AcceptedAt.HasValue)
+        {
+            throw new InvalidOperationException(
+                "Invitation has already been accepted."
+            );
+        }
+
+        if (invitation.RevokedAt.HasValue)
+        {
+            throw new InvalidOperationException(
+                "Invitation has been revoked."
+            );
+        }
+
+        if (invitation.ExpiresAt <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException(
+                "Invitation has expired."
+            );
+        }
+
+        var user = await userManager.FindByIdAsync(userId);
+
+        if (user is null)
+        {
+            throw new UnauthorizedAccessException(
+                "User not found."
+            );
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException(
+                "Please confirm your email before accepting invitations."
+            );
+        }
+
+        if (!string.Equals(
+            user.Email,
+            invitation.Email,
+            StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException(
+                "This invitation belongs to another email address."
+            );
+        }
+
+        var alreadyMember = await db.WorkspaceMembers
+            .AnyAsync(x =>
+                x.WorkspaceId == invitation.WorkspaceId &&
+                x.UserId == userId);
+
+        if (alreadyMember)
+        {
+            throw new InvalidOperationException(
+                "You are already a member of this workspace."
+            );
+        }
+
+        db.WorkspaceMembers.Add(new WorkspaceMemberEntity
+        {
+            WorkspaceId = invitation.WorkspaceId,
+            UserId = userId,
+            Role = invitation.Role,
+            JoinedAt = DateTime.UtcNow
+        });
+
+        invitation.AcceptedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
+
+        return invitation.WorkspaceId;
+    }
+
+    public async Task<bool> RevokeInvitationAsync(
+        Guid workspaceId,
+        Guid invitationId,
+        string requestingUserId)
+    {
+        var membership = await db.WorkspaceMembers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == requestingUserId);
+
+        if (membership is null ||
+            (membership.Role != "Owner" &&
+             membership.Role != "Admin"))
+        {
+            throw new UnauthorizedAccessException(
+                "You cannot revoke invitations for this workspace."
+            );
+        }
+
+        var invitation = await db.WorkspaceInvitations
+            .FirstOrDefaultAsync(x =>
+                x.Id == invitationId &&
+                x.WorkspaceId == workspaceId);
+
+        if (invitation is null)
+        {
+            return false;
+        }
+
+        if (invitation.AcceptedAt.HasValue)
+        {
+            throw new InvalidOperationException(
+                "An accepted invitation cannot be revoked."
+            );
+        }
+
+        if (invitation.RevokedAt.HasValue)
+        {
+            return true;
+        }
+
+        invitation.RevokedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync();
+
+        return true;
     }
 
     public async Task<List<WorkspaceInvitationListResponse>> ListInvitationsAsync(

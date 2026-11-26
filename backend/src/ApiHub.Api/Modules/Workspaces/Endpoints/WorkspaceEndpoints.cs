@@ -169,6 +169,226 @@ public static class WorkspaceEndpoints
         })
         .RequireAuthorization();
 
+        endpoints.MapDelete(
+            "/{id:guid}/invitations/{invitationId:guid}",
+            async (
+                Guid id,
+                Guid invitationId,
+                ICurrentUserService currentUser,
+                WorkspaceInvitationService invitationService
+            ) =>
+            {
+                if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                {
+                    return Results.Unauthorized();
+                }
+
+                try
+                {
+                    var revoked = await invitationService.RevokeInvitationAsync(
+                        id,
+                        invitationId,
+                        currentUser.UserId
+                    );
+
+                    if (!revoked)
+                    {
+                        return Results.NotFound(new
+                        {
+                            message = "Invitation not found."
+                        });
+                    }
+
+                    return Results.NoContent();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Conflict(new
+                    {
+                        message = ex.Message
+                    });
+                }
+            }
+        )
+        .RequireAuthorization();
+
+        endpoints.MapPatch("/{id:guid}/members/{userId}/role", async (
+            Guid id,
+            string userId,
+            UpdateWorkspaceMemberRoleRequest request,
+            ICurrentUserService currentUser,
+            WorkspaceService workspaceService
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var role = request.Role?.Trim();
+
+            if (role != "Admin" && role != "Member")
+            {
+                return Results.BadRequest(new
+                {
+                    message = "Role must be Admin or Member."
+                });
+            }
+
+            try
+            {
+                var updated = await workspaceService.UpdateMemberRoleAsync(
+                    id,
+                    userId,
+                    currentUser.UserId,
+                    role
+                );
+
+                if (!updated)
+                {
+                    return Results.NotFound(new
+                    {
+                        message = "Workspace member not found."
+                    });
+                }
+
+                return Results.Ok(new
+                {
+                    message = "Workspace member role updated successfully.",
+                    userId,
+                    role
+                });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new
+                {
+                    message = ex.Message
+                });
+            }
+        })
+        .RequireAuthorization();
+
+        endpoints.MapDelete("/{id:guid}/members/me", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            WorkspaceService workspaceService
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                var left = await workspaceService.LeaveWorkspaceAsync(
+                    id,
+                    currentUser.UserId
+                );
+
+                if (!left)
+                {
+                    return Results.NotFound(new
+                    {
+                        message = "Workspace membership not found."
+                    });
+                }
+
+                return Results.NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new
+                {
+                    message = ex.Message
+                });
+            }
+        })
+        .RequireAuthorization();
+
+        endpoints.MapDelete("/{id:guid}/members/{userId}", async (
+            Guid id,
+            string userId,
+            ICurrentUserService currentUser,
+            WorkspaceService workspaceService
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                var removed = await workspaceService.RemoveMemberAsync(
+                    id,
+                    userId,
+                    currentUser.UserId
+                );
+
+                if (!removed)
+                {
+                    return Results.NotFound(new
+                    {
+                        message = "Workspace member not found."
+                    });
+                }
+
+                return Results.NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new
+                {
+                    message = ex.Message
+                });
+            }
+        })
+        .RequireAuthorization();
+
+        endpoints.MapGet("/{id:guid}/members", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            WorkspaceService workspaceService
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                var members = await workspaceService.ListMembersAsync(
+                    id,
+                    currentUser.UserId
+                );
+
+                return Results.Ok(members);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.NotFound(new
+                {
+                    message = "Workspace not found."
+                });
+            }
+        })
+        .RequireAuthorization();
+
         endpoints.MapGet("/{id:guid}/invitations", async (
             Guid id,
             ICurrentUserService currentUser,
