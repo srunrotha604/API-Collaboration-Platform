@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Environments.Models;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
 
@@ -30,6 +31,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         => Set<ApiRequestExample>();
 
     public DbSet<ApiRequestFile> ApiRequestFiles => Set<ApiRequestFile>();
+
+    public DbSet<WorkspaceNotification> WorkspaceNotifications
+        => Set<WorkspaceNotification>();
+
+    public DbSet<ApiHub.Api.Modules.Environments.Models.Environment> WorkspaceEnvironments
+        => Set<ApiHub.Api.Modules.Environments.Models.Environment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -192,6 +199,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(r => r.CreatedByUserId);
             e.HasIndex(r => new { r.CollectionId, r.FolderId, r.SortOrder });
             e.HasIndex(r => r.BinaryFileId);
+
+            e.Property(r => r.Version)
+             .IsRequired()
+             .HasDefaultValue(1)
+             .IsConcurrencyToken();
+
+            e.ToTable("ApiRequests", table =>
+                table.HasCheckConstraint(
+                    "CK_ApiRequests_Version",
+                    "`Version` >= 1"));
 
             e.HasOne(r => r.Collection)
              .WithMany(c => c.Requests)
@@ -435,6 +452,82 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany()
              .HasForeignKey(x => x.UserId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── WorkspaceNotification ────────────────────────────────────────────
+        builder.Entity<WorkspaceNotification>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.UserId).IsRequired();
+            entity.Property(x => x.ActorUserId).IsRequired();
+            entity.Property(x => x.Type).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.ResourceType).HasMaxLength(100);
+            entity.Property(x => x.IsRead).IsRequired();
+            entity.Property(x => x.CreatedAt).IsRequired();
+
+            entity.HasIndex(x => new
+            {
+                x.UserId,
+                x.WorkspaceId,
+                x.IsRead,
+                x.CreatedAt
+            });
+
+            entity.HasIndex(x => x.WorkspaceId);
+
+            entity.HasOne<Workspace>()
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.ActorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── Environment ──────────────────────────────────────────────────────
+        builder.Entity<ApiHub.Api.Modules.Environments.Models.Environment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(x => x.Description)
+                .HasMaxLength(1000);
+
+            entity.Property(x => x.CreatedByUserId)
+                .IsRequired();
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.Property(x => x.UpdatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => new { x.WorkspaceId, x.Name })
+                .IsUnique();
+
+            entity.HasIndex(x => x.CreatedByUserId);
+
+            entity.HasOne<Workspace>()
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

@@ -19,5 +19,6 @@ public sealed record ApiRequestResponse(
     string? Summary,
     string? Documentation,
     bool IsDeprecated,
-    string? DeprecationMessage
+    string? DeprecationMessage,
+    int Version
 );

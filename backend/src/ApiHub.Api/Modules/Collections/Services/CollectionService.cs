@@ -11,7 +11,8 @@ namespace ApiHub.Api.Modules.Collections.Services;
 public sealed class CollectionService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
-    WorkspaceEventPublisher eventPublisher)
+    WorkspaceEventPublisher eventPublisher,
+    WorkspaceNotificationService notificationService)
 {
     public async Task<CollectionResponse> CreateAsync(
         Guid workspaceId,
@@ -65,6 +66,15 @@ public sealed class CollectionService(
                 collection.Description,
                 collection.CreatedByUserId,
                 collection.CreatedAt),
+            cancellationToken);
+
+        await notificationService.CreateForWorkspaceMembersAsync(
+            workspaceId,
+            userId,
+            "CollectionCreated",
+            $"A new collection '{collection.Name}' was created.",
+            "Collection",
+            collection.Id,
             cancellationToken);
 
         return MapToResponse(collection);

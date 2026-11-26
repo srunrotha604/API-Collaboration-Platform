@@ -147,6 +147,7 @@ try
     builder.Services.AddSingleton<WorkspacePresenceService>();
     builder.Services.AddSingleton<WorkspaceActivityService>();
     builder.Services.AddScoped<WorkspaceEventPublisher>();
+    builder.Services.AddScoped<WorkspaceNotificationService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
     builder.Services.AddControllers();
@@ -265,6 +266,10 @@ try
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
         .MapApiRequestBinaryFileEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/notifications")
+        .MapWorkspaceNotificationEndpoints()
         .RequireAuthorization();
 
     api.MapPost("/workspace-invitations/accept", async (

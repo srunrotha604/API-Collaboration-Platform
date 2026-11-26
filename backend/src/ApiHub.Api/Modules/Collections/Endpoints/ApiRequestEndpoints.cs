@@ -1,6 +1,7 @@
 using ApiHub.Api.Modules.Collections.Models;
 using ApiHub.Api.Modules.Collections.Services;
 using ApiHub.Api.Modules.Identity.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace ApiHub.Api.Modules.Collections.Endpoints;
 
@@ -355,6 +356,14 @@ public static class ApiRequestEndpoints
             catch (UnauthorizedAccessException)
             {
                 return Results.Forbid();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new
+                {
+                    message = "This API request was modified by another user.",
+                    code = "REQUEST_VERSION_CONFLICT"
+                });
             }
             catch (ArgumentException ex)
             {

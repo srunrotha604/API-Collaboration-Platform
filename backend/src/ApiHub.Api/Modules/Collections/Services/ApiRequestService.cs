@@ -206,6 +206,12 @@ public sealed class ApiRequestService(
         if (apiRequest is null)
             return null;
 
+        if (apiRequest.Version != request.ExpectedVersion)
+        {
+            throw new DbUpdateConcurrencyException(
+                "This API request was modified by another user. Please refresh and try again.");
+        }
+
         ValidateRequest(
             request.Name,
             request.Method,
@@ -244,6 +250,7 @@ public sealed class ApiRequestService(
         apiRequest.IsDeprecated = request.IsDeprecated;
         apiRequest.DeprecationMessage = request.DeprecationMessage?.Trim();
         apiRequest.UpdatedAt = DateTime.UtcNow;
+        apiRequest.Version++;
 
         await db.SaveChangesAsync();
 
@@ -729,6 +736,7 @@ public sealed class ApiRequestService(
             request.Summary,
             request.Documentation,
             request.IsDeprecated,
-            request.DeprecationMessage);
+            request.DeprecationMessage,
+            request.Version);
     }
 }

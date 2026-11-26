@@ -14,5 +14,6 @@ public sealed record UpdateApiRequestRequest(
     string? Summary,
     string? Documentation,
     bool IsDeprecated,
-    string? DeprecationMessage
+    string? DeprecationMessage,
+    int ExpectedVersion
 );

@@ -44,6 +44,8 @@ public class ApiRequest
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    public int Version { get; set; } = 1;
+
     public Collection Collection { get; set; } = null!;
     public CollectionFolder? Folder { get; set; }
 }
