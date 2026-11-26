@@ -18,6 +18,8 @@ using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Identity.Endpoints;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
+using ApiHub.Api.Modules.Collections.Endpoints;
+using ApiHub.Api.Modules.Collections.Services;
 using ApiHub.Api.Modules.Workspaces.Endpoints;
 using ApiHub.Api.Modules.Workspaces.Models;
 using ApiHub.Api.Modules.Workspaces.Services;
@@ -123,7 +125,9 @@ try
     builder.Services.AddScoped<RefreshTokenService>();
     builder.Services.AddScoped<WorkspaceService>();
     builder.Services.AddScoped<WorkspaceInvitationTokenService>();
+    builder.Services.AddScoped<WorkspaceAuthorizationService>();
     builder.Services.AddScoped<WorkspaceInvitationService>();
+    builder.Services.AddScoped<CollectionService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -185,6 +189,10 @@ try
 
     api.MapGroup("/workspaces")
         .MapWorkspaceEndpoints();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/collections")
+        .MapCollectionEndpoints()
+        .RequireAuthorization();
 
     api.MapPost("/workspace-invitations/accept", async (
         AcceptWorkspaceInvitationRequest request,

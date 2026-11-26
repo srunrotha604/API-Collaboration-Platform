@@ -370,20 +370,75 @@ public static class WorkspaceEndpoints
                 return Results.Unauthorized();
             }
 
-            try
-            {
-                var members = await workspaceService.ListMembersAsync(
-                    id,
-                    currentUser.UserId
-                );
+            var members = await workspaceService.ListMembersAsync(
+                id,
+                currentUser.UserId
+            );
 
-                return Results.Ok(members);
-            }
-            catch (UnauthorizedAccessException)
+            if (members is null)
             {
                 return Results.NotFound(new
                 {
                     message = "Workspace not found."
+                });
+            }
+
+            return Results.Ok(members);
+        })
+        .RequireAuthorization();
+
+        endpoints.MapPost("/{id:guid}/transfer-ownership", async (
+            Guid id,
+            TransferWorkspaceOwnershipRequest request,
+            ICurrentUserService currentUser,
+            WorkspaceService workspaceService
+        ) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (string.IsNullOrWhiteSpace(request.TargetUserId))
+            {
+                return Results.BadRequest(new
+                {
+                    message = "Target user ID is required."
+                });
+            }
+
+            try
+            {
+                var transferred = await workspaceService.TransferOwnershipAsync(
+                    id,
+                    currentUser.UserId,
+                    request.TargetUserId
+                );
+
+                if (!transferred)
+                {
+                    return Results.NotFound(new
+                    {
+                        message = "Target workspace member not found."
+                    });
+                }
+
+                return Results.Ok(new
+                {
+                    message = "Workspace ownership transferred successfully.",
+                    newOwnerId = request.TargetUserId,
+                    previousOwnerRole = "Admin"
+                });
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.Conflict(new
+                {
+                    message = ex.Message
                 });
             }
         })

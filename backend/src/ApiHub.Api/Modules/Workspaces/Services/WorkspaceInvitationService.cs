@@ -12,25 +12,23 @@ namespace ApiHub.Api.Modules.Workspaces.Services;
 public class WorkspaceInvitationService(
     AppDbContext db,
     WorkspaceInvitationTokenService tokenService,
-    UserManager<ApplicationUser> userManager)
+    UserManager<ApplicationUser> userManager,
+    WorkspaceAuthorizationService authorizationService)
 {
     public async Task<InvitationResponse?> InviteAsync(
         Guid workspaceId,
         string invitedByUserId,
         InviteWorkspaceMemberRequest request)
     {
-        var membership = await db.WorkspaceMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == invitedByUserId);
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            invitedByUserId
+        );
 
-        if (membership is null ||
-            (membership.Role != "Owner" &&
-             membership.Role != "Admin"))
+        if (!canManage)
         {
             throw new UnauthorizedAccessException(
-                "You cannot invite members to this workspace."
+                "You do not have permission to invite workspace members."
             );
         }
 
@@ -205,18 +203,15 @@ public class WorkspaceInvitationService(
         Guid invitationId,
         string requestingUserId)
     {
-        var membership = await db.WorkspaceMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == requestingUserId);
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            requestingUserId
+        );
 
-        if (membership is null ||
-            (membership.Role != "Owner" &&
-             membership.Role != "Admin"))
+        if (!canManage)
         {
             throw new UnauthorizedAccessException(
-                "You cannot revoke invitations for this workspace."
+                "You do not have permission to revoke workspace invitations."
             );
         }
 
@@ -253,18 +248,15 @@ public class WorkspaceInvitationService(
         Guid workspaceId,
         string requestingUserId)
     {
-        var membership = await db.WorkspaceMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == requestingUserId);
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            requestingUserId
+        );
 
-        if (membership is null ||
-            (membership.Role != "Owner" &&
-             membership.Role != "Admin"))
+        if (!canManage)
         {
             throw new UnauthorizedAccessException(
-                "You cannot view invitations for this workspace."
+                "You do not have permission to view workspace invitations."
             );
         }
 

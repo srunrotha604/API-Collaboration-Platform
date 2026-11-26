@@ -1,4 +1,5 @@
 using ApiHub.Api.Modules.Identity.Models;
+using ApiHub.Api.Modules.Workspaces.Models;
 
 namespace ApiHub.Api.Models;
 
@@ -22,7 +23,7 @@ public class WorkspaceMember
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid WorkspaceId { get; set; }
     public string UserId { get; set; } = string.Empty;
-    public string Role { get; set; } = "Member";
+    public string Role { get; set; } = WorkspaceRoles.Member;
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 
     public Workspace Workspace { get; set; } = null!;

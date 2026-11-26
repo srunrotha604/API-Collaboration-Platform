@@ -102,20 +102,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<Collection>(e =>
         {
             e.HasKey(c => c.Id);
-            e.Property(c => c.Name).HasMaxLength(200).IsRequired();
+            e.Property(c => c.Name).HasMaxLength(150).IsRequired();
             e.Property(c => c.Description).HasMaxLength(1000);
+            e.Property(c => c.CreatedByUserId).IsRequired();
+            e.Property(c => c.CreatedAt).IsRequired();
+            e.Property(c => c.UpdatedAt).IsRequired();
+
+            e.HasIndex(c => c.WorkspaceId);
 
             e.HasOne(c => c.Workspace)
              .WithMany(w => w.Collections)
              .HasForeignKey(c => c.WorkspaceId)
              .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(c => c.CreatedBy)
+             .WithMany()
+             .HasForeignKey(c => c.CreatedByUserId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── CollectionFolder ────────────────────────────────────────────────
         builder.Entity<CollectionFolder>(e =>
         {
             e.HasKey(f => f.Id);
-            e.Property(f => f.Name).HasMaxLength(200).IsRequired();
+            e.Property(f => f.Name).HasMaxLength(150).IsRequired();
+            e.Property(f => f.Description).HasMaxLength(1000);
+            e.Property(f => f.CreatedByUserId).IsRequired();
+            e.Property(f => f.CreatedAt).IsRequired();
+            e.Property(f => f.UpdatedAt).IsRequired();
+
+            e.HasIndex(f => f.CollectionId);
+            e.HasIndex(f => f.ParentFolderId);
 
             e.HasOne(f => f.Collection)
              .WithMany(c => c.Folders)
@@ -126,6 +143,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasOne<CollectionFolder>()
              .WithMany()
              .HasForeignKey(f => f.ParentFolderId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne<ApplicationUser>()
+             .WithMany()
+             .HasForeignKey(f => f.CreatedByUserId)
              .OnDelete(DeleteBehavior.Restrict);
         });
 

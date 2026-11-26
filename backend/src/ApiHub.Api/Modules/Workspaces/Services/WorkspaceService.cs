@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ApiHub.Api.Modules.Workspaces.Services;
 
-public class WorkspaceService(AppDbContext db)
+public class WorkspaceService(
+    AppDbContext db,
+    WorkspaceAuthorizationService authorizationService)
 {
     public async Task<WorkspaceResponse> CreateAsync(
         string ownerId,
@@ -39,7 +41,7 @@ public class WorkspaceService(AppDbContext db)
         {
             WorkspaceId = workspace.Id,
             UserId = ownerId,
-            Role = "Owner",
+            Role = WorkspaceRoles.Owner,
             JoinedAt = now
         };
 
@@ -64,12 +66,12 @@ public class WorkspaceService(AppDbContext db)
         string requestingUserId,
         string newRole)
     {
-        var requester = await db.WorkspaceMembers
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == requestingUserId);
+        var isOwner = await authorizationService.CanManageWorkspaceAsync(
+            workspaceId,
+            requestingUserId
+        );
 
-        if (requester is null || requester.Role != "Owner")
+        if (!isOwner)
         {
             throw new UnauthorizedAccessException(
                 "Only the workspace owner can change member roles."
@@ -86,14 +88,15 @@ public class WorkspaceService(AppDbContext db)
             return false;
         }
 
-        if (target.Role == "Owner")
+        if (target.Role == WorkspaceRoles.Owner)
         {
             throw new InvalidOperationException(
                 "The workspace owner's role cannot be changed here."
             );
         }
 
-        if (newRole != "Admin" && newRole != "Member")
+        if (newRole != WorkspaceRoles.Admin &&
+            newRole != WorkspaceRoles.Member)
         {
             throw new ArgumentException(
                 "Role must be Admin or Member."
@@ -111,17 +114,17 @@ public class WorkspaceService(AppDbContext db)
         Guid workspaceId,
         string userId)
     {
-        var membership = await db.WorkspaceMembers
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == userId);
+        var membership = await authorizationService.GetMembershipAsync(
+            workspaceId,
+            userId
+        );
 
         if (membership is null)
         {
             return false;
         }
 
-        if (membership.Role == "Owner")
+        if (membership.Role == WorkspaceRoles.Owner)
         {
             throw new InvalidOperationException(
                 "The workspace owner must transfer ownership before leaving."
@@ -140,25 +143,22 @@ public class WorkspaceService(AppDbContext db)
         string targetUserId,
         string requestingUserId)
     {
-        var requester = await db.WorkspaceMembers
-            .FirstOrDefaultAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == requestingUserId);
+        var canManageMembers = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            requestingUserId
+        );
 
-        if (requester is null)
+        if (!canManageMembers)
         {
             throw new UnauthorizedAccessException(
-                "You do not have access to this workspace."
+                "You do not have permission to remove workspace members."
             );
         }
 
-        if (requester.Role != "Owner" &&
-            requester.Role != "Admin")
-        {
-            throw new UnauthorizedAccessException(
-                "You cannot remove workspace members."
-            );
-        }
+        var requester = await authorizationService.GetMembershipAsync(
+            workspaceId,
+            requestingUserId
+        );
 
         var target = await db.WorkspaceMembers
             .FirstOrDefaultAsync(x =>
@@ -170,15 +170,15 @@ public class WorkspaceService(AppDbContext db)
             return false;
         }
 
-        if (target.Role == "Owner")
+        if (target.Role == WorkspaceRoles.Owner)
         {
             throw new InvalidOperationException(
                 "The workspace owner cannot be removed."
             );
         }
 
-        if (requester.Role == "Admin" &&
-            target.Role == "Admin")
+        if (requester?.Role == WorkspaceRoles.Admin &&
+            target.Role == WorkspaceRoles.Admin)
         {
             throw new UnauthorizedAccessException(
                 "Admins cannot remove other admins."
@@ -192,20 +192,15 @@ public class WorkspaceService(AppDbContext db)
         return true;
     }
 
-    public async Task<List<WorkspaceMemberResponse>> ListMembersAsync(
+    public async Task<List<WorkspaceMemberResponse>?> ListMembersAsync(
         Guid workspaceId,
         string requestingUserId)
     {
-        var isMember = await db.WorkspaceMembers
-            .AnyAsync(x =>
-                x.WorkspaceId == workspaceId &&
-                x.UserId == requestingUserId);
-
-        if (!isMember)
+        if (!await authorizationService.CanViewAsync(
+            workspaceId,
+            requestingUserId))
         {
-            throw new UnauthorizedAccessException(
-                "You do not have access to this workspace."
-            );
+            return null;
         }
 
         return await (
@@ -228,10 +223,18 @@ public class WorkspaceService(AppDbContext db)
         Guid workspaceId,
         string userId)
     {
+        var isOwner = await authorizationService.CanManageWorkspaceAsync(
+            workspaceId,
+            userId
+        );
+
+        if (!isOwner)
+        {
+            return false;
+        }
+
         var workspace = await db.Workspaces
-            .FirstOrDefaultAsync(x =>
-                x.Id == workspaceId &&
-                x.OwnerId == userId);
+            .FirstOrDefaultAsync(x => x.Id == workspaceId);
 
         if (workspace is null)
         {
@@ -250,10 +253,18 @@ public class WorkspaceService(AppDbContext db)
         string userId,
         UpdateWorkspaceRequest request)
     {
+        var isOwner = await authorizationService.CanManageWorkspaceAsync(
+            workspaceId,
+            userId
+        );
+
+        if (!isOwner)
+        {
+            return null;
+        }
+
         var workspace = await db.Workspaces
-            .FirstOrDefaultAsync(x =>
-                x.Id == workspaceId &&
-                x.OwnerId == userId);
+            .FirstOrDefaultAsync(x => x.Id == workspaceId);
 
         if (workspace is null)
         {
@@ -290,40 +301,120 @@ public class WorkspaceService(AppDbContext db)
         );
     }
 
+    public async Task<bool> TransferOwnershipAsync(
+        Guid workspaceId,
+        string currentOwnerId,
+        string targetUserId)
+    {
+        if (string.IsNullOrWhiteSpace(targetUserId))
+        {
+            throw new ArgumentException("Target user ID is required.");
+        }
+
+        if (currentOwnerId == targetUserId)
+        {
+            throw new InvalidOperationException(
+                "You are already the workspace owner."
+            );
+        }
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable
+            );
+
+        var workspace = await db.Workspaces
+            .FirstOrDefaultAsync(x =>
+                x.Id == workspaceId &&
+                x.OwnerId == currentOwnerId);
+
+        if (workspace is null)
+        {
+            throw new UnauthorizedAccessException(
+                "Only the current workspace owner can transfer ownership."
+            );
+        }
+
+        var currentOwnerMembership = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == currentOwnerId);
+
+        var targetMembership = await db.WorkspaceMembers
+            .FirstOrDefaultAsync(x =>
+                x.WorkspaceId == workspaceId &&
+                x.UserId == targetUserId);
+
+        if (currentOwnerMembership is null ||
+            targetMembership is null)
+        {
+            return false;
+        }
+
+        if (currentOwnerMembership.Role != WorkspaceRoles.Owner)
+        {
+            throw new InvalidOperationException(
+                "Workspace ownership and membership roles are inconsistent."
+            );
+        }
+
+        currentOwnerMembership.Role = WorkspaceRoles.Admin;
+        targetMembership.Role = WorkspaceRoles.Owner;
+
+        workspace.OwnerId = targetUserId;
+        workspace.UpdatedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return true;
+    }
+
     public async Task<WorkspaceResponse?> GetByIdAsync(
         Guid workspaceId,
         string userId)
     {
-        return await db.Workspaces
-            .AsNoTracking()
+        var workspace = await db.Workspaces
             .Where(x =>
                 x.Id == workspaceId &&
-                x.OwnerId == userId)
-            .Select(x => new WorkspaceResponse(
-                x.Id,
-                x.Name,
-                x.Slug,
-                x.OwnerId,
-                x.CreatedAt,
-                x.UpdatedAt
-            ))
+                db.WorkspaceMembers.Any(member =>
+                    member.WorkspaceId == x.Id &&
+                    member.UserId == userId))
             .FirstOrDefaultAsync();
+
+        if (workspace is null)
+        {
+            return null;
+        }
+
+        return new WorkspaceResponse(
+            workspace.Id,
+            workspace.Name,
+            workspace.Slug,
+            workspace.OwnerId,
+            workspace.CreatedAt,
+            workspace.UpdatedAt
+        );
     }
 
     public async Task<List<WorkspaceListResponse>> ListMyWorkspacesAsync(
         string userId)
     {
-        return await db.Workspaces
-            .AsNoTracking()
-            .Where(x => x.OwnerId == userId)
+        return await db.WorkspaceMembers
+            .Where(x => x.UserId == userId)
+            .Join(
+                db.Workspaces,
+                member => member.WorkspaceId,
+                workspace => workspace.Id,
+                (member, workspace) => new WorkspaceListResponse(
+                    workspace.Id,
+                    workspace.Name,
+                    workspace.Slug,
+                    workspace.OwnerId,
+                    workspace.CreatedAt
+                )
+            )
             .OrderByDescending(x => x.CreatedAt)
-            .Select(x => new WorkspaceListResponse(
-                x.Id,
-                x.Name,
-                x.Slug,
-                x.OwnerId,
-                x.CreatedAt
-            ))
             .ToListAsync();
     }
 
