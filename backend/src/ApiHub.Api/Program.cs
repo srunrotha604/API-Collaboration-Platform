@@ -130,6 +130,13 @@ try
     builder.Services.AddScoped<CollectionService>();
     builder.Services.AddScoped<CollectionFolderService>();
     builder.Services.AddScoped<ApiRequestService>();
+    builder.Services.AddScoped<ApiRequestTagService>();
+    builder.Services.AddScoped<ApiRequestTagAssignmentService>();
+    builder.Services.AddScoped<ApiRequestExampleService>();
+    builder.Services.AddScoped<RequestHistoryService>();
+    builder.Services.AddScoped<IOutboundRequestPolicy, PublicOutboundRequestPolicy>();
+    builder.Services.AddScoped<HttpRequestExecutionService>();
+    builder.Services.AddScoped<ApiRequestFileStorageService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -204,6 +211,36 @@ try
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
         .MapApiRequestEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/tags")
+        .MapApiRequestTagEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
+        .MapApiRequestTagAssignmentEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests/{requestId:guid}/examples")
+        .MapApiRequestExampleEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests/{requestId:guid}/history")
+        .MapRequestHistoryEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests/{requestId:guid}")
+        .MapExecuteApiRequestEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
+        .MapApiRequestFileEndpoints()
         .RequireAuthorization();
 
     api.MapPost("/workspace-invitations/accept", async (

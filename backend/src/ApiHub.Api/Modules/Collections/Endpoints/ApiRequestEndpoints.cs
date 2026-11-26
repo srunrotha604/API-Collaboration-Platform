@@ -266,6 +266,40 @@ public static class ApiRequestEndpoints
             }
         });
 
+        endpoints.MapPatch("/{id:guid}/reorder", async (
+            Guid workspaceId,
+            Guid collectionId,
+            Guid id,
+            ReorderApiRequestRequest request,
+            ICurrentUserService currentUser,
+            ApiRequestService requestService) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await requestService.ReorderAsync(
+                    workspaceId,
+                    collectionId,
+                    id,
+                    currentUser.UserId,
+                    request.NewPosition);
+
+                return result
+                    ? Results.NoContent()
+                    : Results.NotFound();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        });
+
         endpoints.MapDelete("/{id:guid}", async (
             Guid workspaceId,
             Guid collectionId,

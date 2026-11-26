@@ -39,12 +39,20 @@ public sealed class ApiRequestService(
 
         await ValidateFolderAsync(collectionId, request.FolderId);
 
+        var maxSortOrder = await db.ApiRequests
+            .Where(x =>
+                x.CollectionId == collectionId &&
+                x.FolderId == request.FolderId)
+            .Select(x => (int?)x.SortOrder)
+            .MaxAsync() ?? -1;
+
         var now = DateTime.UtcNow;
 
         var apiRequest = new ApiRequest
         {
             CollectionId = collectionId,
             FolderId = request.FolderId,
+            SortOrder = maxSortOrder + 1,
             Name = request.Name.Trim(),
             Description = request.Description?.Trim(),
             Method = request.Method.Trim().ToUpperInvariant(),
@@ -55,6 +63,12 @@ public sealed class ApiRequestService(
                 request.QueryParams ?? new Dictionary<string, string>()),
             Body = request.Body,
             BodyType = request.BodyType,
+            FormDataJson = JsonSerializer.Serialize(
+                request.FormData ?? new List<ApiRequestFormDataItem>()),
+            Summary = request.Summary?.Trim(),
+            Documentation = request.Documentation,
+            IsDeprecated = request.IsDeprecated,
+            DeprecationMessage = request.DeprecationMessage?.Trim(),
             CreatedByUserId = userId,
             CreatedAt = now,
             UpdatedAt = now
@@ -97,7 +111,8 @@ public sealed class ApiRequestService(
         var totalCount = await query.CountAsync();
 
         var items = await query
-            .OrderByDescending(x => x.UpdatedAt)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
             .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -197,7 +212,13 @@ public sealed class ApiRequestService(
 
         apiRequest.Body = request.Body;
         apiRequest.BodyType = request.BodyType;
+        apiRequest.FormDataJson = JsonSerializer.Serialize(
+            request.FormData ?? new List<ApiRequestFormDataItem>());
         apiRequest.FolderId = request.FolderId;
+        apiRequest.Summary = request.Summary?.Trim();
+        apiRequest.Documentation = request.Documentation;
+        apiRequest.IsDeprecated = request.IsDeprecated;
+        apiRequest.DeprecationMessage = request.DeprecationMessage?.Trim();
         apiRequest.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
@@ -298,7 +319,9 @@ public sealed class ApiRequestService(
             .Where(x =>
                 x.CollectionId == collectionId &&
                 x.FolderId == null)
-            .OrderByDescending(x => x.UpdatedAt)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
+            .ThenBy(x => x.Id)
             .Select(x => new ApiRequestListResponse(
                 x.Id,
                 x.CollectionId,
@@ -337,7 +360,9 @@ public sealed class ApiRequestService(
             .Where(x =>
                 x.CollectionId == collectionId &&
                 x.FolderId == folderId)
-            .OrderByDescending(x => x.UpdatedAt)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
+            .ThenBy(x => x.Id)
             .Select(x => new ApiRequestListResponse(
                 x.Id,
                 x.CollectionId,
@@ -373,6 +398,13 @@ public sealed class ApiRequestService(
         if (original is null)
             return null;
 
+        var maxSortOrder = await db.ApiRequests
+            .Where(x =>
+                x.CollectionId == original.CollectionId &&
+                x.FolderId == original.FolderId)
+            .Select(x => (int?)x.SortOrder)
+            .MaxAsync() ?? -1;
+
         var now = DateTime.UtcNow;
 
         var duplicate = new ApiRequest
@@ -380,6 +412,7 @@ public sealed class ApiRequestService(
             Id = Guid.NewGuid(),
             CollectionId = original.CollectionId,
             FolderId = original.FolderId,
+            SortOrder = maxSortOrder + 1,
             Name = $"{original.Name} (Copy)",
             Description = original.Description,
             Method = original.Method,
@@ -388,6 +421,11 @@ public sealed class ApiRequestService(
             QueryParamsJson = original.QueryParamsJson,
             Body = original.Body,
             BodyType = original.BodyType,
+            FormDataJson = original.FormDataJson,
+            Summary = original.Summary,
+            Documentation = original.Documentation,
+            IsDeprecated = original.IsDeprecated,
+            DeprecationMessage = original.DeprecationMessage,
             CreatedByUserId = userId,
             CreatedAt = now,
             UpdatedAt = now
@@ -434,6 +472,71 @@ public sealed class ApiRequestService(
         apiRequest.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<bool> ReorderAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId,
+        int newPosition)
+    {
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            userId);
+
+        if (!canManage)
+            throw new UnauthorizedAccessException();
+
+        if (newPosition < 0)
+            throw new ArgumentException("Position cannot be negative.");
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable);
+
+        var request = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        if (request is null)
+            return false;
+
+        var requests = await db.ApiRequests
+            .Where(x =>
+                x.CollectionId == collectionId &&
+                x.FolderId == request.FolderId)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Id)
+            .ToListAsync();
+
+        var oldIndex = requests.FindIndex(x => x.Id == requestId);
+
+        if (oldIndex == -1)
+            return false;
+
+        if (newPosition >= requests.Count)
+            newPosition = requests.Count - 1;
+
+        var movedRequest = requests[oldIndex];
+
+        requests.RemoveAt(oldIndex);
+        requests.Insert(newPosition, movedRequest);
+
+        for (var i = 0; i < requests.Count; i++)
+        {
+            requests[i].SortOrder = i;
+            requests[i].UpdatedAt = DateTime.UtcNow;
+        }
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return true;
     }
@@ -550,8 +653,14 @@ public sealed class ApiRequestService(
                 request.QueryParamsJson) ?? new(),
             request.Body,
             request.BodyType,
+            JsonSerializer.Deserialize<List<ApiRequestFormDataItem>>(
+                request.FormDataJson) ?? new(),
             request.CreatedByUserId,
             request.CreatedAt,
-            request.UpdatedAt);
+            request.UpdatedAt,
+            request.Summary,
+            request.Documentation,
+            request.IsDeprecated,
+            request.DeprecationMessage);
     }
 }

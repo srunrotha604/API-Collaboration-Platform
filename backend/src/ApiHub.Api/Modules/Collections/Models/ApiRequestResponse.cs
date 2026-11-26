@@ -12,7 +12,12 @@ public sealed record ApiRequestResponse(
     Dictionary<string, string> QueryParams,
     string? Body,
     string? BodyType,
+    List<ApiRequestFormDataItem> FormData,
     string CreatedByUserId,
     DateTime CreatedAt,
-    DateTime UpdatedAt
+    DateTime UpdatedAt,
+    string? Summary,
+    string? Documentation,
+    bool IsDeprecated,
+    string? DeprecationMessage
 );

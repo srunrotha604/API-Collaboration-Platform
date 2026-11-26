@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ApiHub.Api.Models;
+using ApiHub.Api.Modules.Collections.Models;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
 
@@ -19,6 +20,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ApiEnvironment> Environments => Set<ApiEnvironment>();
     public DbSet<EnvironmentVariable> EnvironmentVariables => Set<EnvironmentVariable>();
     public DbSet<RequestHistory> RequestHistories => Set<RequestHistory>();
+
+    public DbSet<ApiRequestTag> ApiRequestTags => Set<ApiRequestTag>();
+
+    public DbSet<ApiRequestTagAssignment> ApiRequestTagAssignments
+        => Set<ApiRequestTagAssignment>();
+
+    public DbSet<ApiRequestExample> ApiRequestExamples
+        => Set<ApiRequestExample>();
+
+    public DbSet<ApiRequestFile> ApiRequestFiles => Set<ApiRequestFile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -164,13 +175,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(r => r.QueryParamsJson).HasColumnType("longtext").IsRequired();
             e.Property(r => r.Body).HasColumnType("longtext");
             e.Property(r => r.BodyType).HasMaxLength(50);
+            e.Property(r => r.FormDataJson).HasColumnType("longtext").IsRequired();
             e.Property(r => r.CreatedByUserId).IsRequired();
             e.Property(r => r.CreatedAt).IsRequired();
             e.Property(r => r.UpdatedAt).IsRequired();
 
+            e.Property(r => r.SortOrder).IsRequired();
+
+            e.Property(r => r.Summary).HasMaxLength(500);
+            e.Property(r => r.Documentation).HasColumnType("longtext");
+            e.Property(r => r.IsDeprecated).IsRequired();
+            e.Property(r => r.DeprecationMessage).HasMaxLength(1000);
+
             e.HasIndex(r => r.CollectionId);
             e.HasIndex(r => r.FolderId);
             e.HasIndex(r => r.CreatedByUserId);
+            e.HasIndex(r => new { r.CollectionId, r.FolderId, r.SortOrder });
 
             e.HasOne(r => r.Collection)
              .WithMany(c => c.Requests)
@@ -217,16 +237,169 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<RequestHistory>(e =>
         {
             e.HasKey(h => h.Id);
+
+            e.Property(h => h.UserId).IsRequired();
             e.Property(h => h.Method).HasMaxLength(10).IsRequired();
-            e.Property(h => h.Url).HasMaxLength(2000).IsRequired();
+            e.Property(h => h.Url).HasMaxLength(4000).IsRequired();
+            e.Property(h => h.DurationMs).IsRequired();
+            e.Property(h => h.IsSuccessful).IsRequired();
+            e.Property(h => h.ErrorMessage).HasMaxLength(2000);
+            e.Property(h => h.StartedAt).IsRequired();
+
+            e.HasIndex(h => new { h.ApiRequestId, h.StartedAt });
+            e.HasIndex(h => new { h.UserId, h.StartedAt });
+
+            e.HasOne<ApiRequest>()
+             .WithMany()
+             .HasForeignKey(h => h.ApiRequestId)
+             .OnDelete(DeleteBehavior.Cascade);
 
             e.HasOne(h => h.User)
              .WithMany()
              .HasForeignKey(h => h.UserId)
-             .OnDelete(DeleteBehavior.Cascade);
+             .OnDelete(DeleteBehavior.Restrict);
+        });
 
-            e.HasIndex(h => h.UserId);
-            e.HasIndex(h => h.ExecutedAt);
+        // ── ApiRequestTag ───────────────────────────────────────────────────
+        builder.Entity<ApiRequestTag>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Name)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(x => x.Color)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => new
+            {
+                x.CollectionId,
+                x.Name
+            }).IsUnique();
+
+            entity.HasOne<Collection>()
+                .WithMany()
+                .HasForeignKey(x => x.CollectionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── ApiRequestTagAssignment ─────────────────────────────────────────
+        builder.Entity<ApiRequestTagAssignment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => new
+            {
+                x.ApiRequestId,
+                x.TagId
+            }).IsUnique();
+
+            entity.HasIndex(x => x.TagId);
+
+            entity.HasOne<ApiRequest>()
+                .WithMany()
+                .HasForeignKey(x => x.ApiRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApiRequestTag>()
+                .WithMany()
+                .HasForeignKey(x => x.TagId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── ApiRequestExample ───────────────────────────────────────────────
+        builder.Entity<ApiRequestExample>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Name)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(x => x.StatusCode)
+                .IsRequired();
+
+            entity.Property(x => x.HeadersJson)
+                .HasColumnType("longtext")
+                .IsRequired();
+
+            entity.Property(x => x.Body)
+                .HasColumnType("longtext");
+
+            entity.Property(x => x.Description)
+                .HasMaxLength(1000);
+
+            entity.Property(x => x.CreatedByUserId)
+                .IsRequired();
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.Property(x => x.UpdatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => x.ApiRequestId);
+
+            entity.HasOne<ApiRequest>()
+                .WithMany()
+                .HasForeignKey(x => x.ApiRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── ApiRequestFile ──────────────────────────────────────────────────
+        builder.Entity<ApiRequestFile>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.OriginalFileName)
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(x => x.StorageKey)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(x => x.ContentType)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(x => x.SizeBytes)
+                .IsRequired();
+
+            entity.Property(x => x.UploadedByUserId)
+                .IsRequired();
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => x.ApiRequestId);
+            entity.HasIndex(x => x.UploadedByUserId);
+
+            entity.HasIndex(x => x.StorageKey)
+                .IsUnique();
+
+            entity.HasOne<ApiRequest>()
+                .WithMany()
+                .HasForeignKey(x => x.ApiRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UploadedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── RefreshToken ────────────────────────────────────────────────────

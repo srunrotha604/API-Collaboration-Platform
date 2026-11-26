@@ -69,16 +69,30 @@ namespace ApiHub.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("DeprecationMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
+                    b.Property<string>("Documentation")
+                        .HasColumnType("longtext");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("FormDataJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
 
                     b.Property<string>("HeadersJson")
                         .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsDeprecated")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Method")
                         .IsRequired()
@@ -93,6 +107,13 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<string>("QueryParamsJson")
                         .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime(6)");
@@ -109,6 +130,8 @@ namespace ApiHub.Api.Data.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("FolderId");
+
+                    b.HasIndex("CollectionId", "FolderId", "SortOrder");
 
                     b.ToTable("ApiRequests");
                 });
@@ -220,11 +243,21 @@ namespace ApiHub.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid>("ApiRequestId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<long>("DurationMs")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime>("ExecutedAt")
-                        .HasColumnType("datetime(6)");
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<bool>("IsSuccessful")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Method")
                         .IsRequired()
@@ -243,13 +276,16 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<string>("ResponseHeaders")
                         .HasColumnType("longtext");
 
-                    b.Property<int>("StatusCode")
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("StatusCode")
                         .HasColumnType("int");
 
                     b.Property<string>("Url")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("varchar(4000)");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -257,9 +293,9 @@ namespace ApiHub.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExecutedAt");
+                    b.HasIndex("ApiRequestId", "StartedAt");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "StartedAt");
 
                     b.ToTable("RequestHistories");
                 });
@@ -333,6 +369,154 @@ namespace ApiHub.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkspaceMembers");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestExample", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ApiRequestId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Body")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("HeadersJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiRequestId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("ApiRequestExamples");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ApiRequestId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiRequestId");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.ToTable("ApiRequestFiles");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestTag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollectionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("ApiRequestTags");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestTagAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ApiRequestId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TagId");
+
+                    b.HasIndex("ApiRequestId", "TagId")
+                        .IsUnique();
+
+                    b.ToTable("ApiRequestTagAssignments");
                 });
 
             modelBuilder.Entity("ApiHub.Api.Modules.Identity.Models.ApplicationUser", b =>
@@ -722,10 +906,16 @@ namespace ApiHub.Api.Data.Migrations
 
             modelBuilder.Entity("ApiHub.Api.Models.RequestHistory", b =>
                 {
+                    b.HasOne("ApiHub.Api.Models.ApiRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("User");
@@ -759,6 +949,60 @@ namespace ApiHub.Api.Data.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestExample", b =>
+                {
+                    b.HasOne("ApiHub.Api.Models.ApiRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestFile", b =>
+                {
+                    b.HasOne("ApiHub.Api.Models.ApiRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestTag", b =>
+                {
+                    b.HasOne("ApiHub.Api.Models.Collection", null)
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Collections.Models.ApiRequestTagAssignment", b =>
+                {
+                    b.HasOne("ApiHub.Api.Models.ApiRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ApiHub.Api.Modules.Collections.Models.ApiRequestTag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ApiHub.Api.Modules.Identity.Models.RefreshToken", b =>

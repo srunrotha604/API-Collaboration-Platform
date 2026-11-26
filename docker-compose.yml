@@ -50,8 +50,11 @@ services:
       Jwt__Issuer: "apihub-api"
       Jwt__Audience: "apihub-clients"
       AllowedOrigins__0: "http://localhost:3000"
+      FileStorage__RootPath: /app/data/request-files
     ports:
       - "5001:8080"
+    volumes:
+      - apihub_request_files:/app/data/request-files
     depends_on:
       mysql:
         condition: service_healthy
@@ -61,3 +64,4 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  apihub_request_files:

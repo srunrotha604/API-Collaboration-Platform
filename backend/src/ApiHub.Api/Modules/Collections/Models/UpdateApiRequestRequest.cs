@@ -9,5 +9,10 @@ public sealed record UpdateApiRequestRequest(
     Dictionary<string, string>? QueryParams,
     string? Body,
     string? BodyType,
-    Guid? FolderId
+    List<ApiRequestFormDataItem>? FormData,
+    Guid? FolderId,
+    string? Summary,
+    string? Documentation,
+    bool IsDeprecated,
+    string? DeprecationMessage
 );
