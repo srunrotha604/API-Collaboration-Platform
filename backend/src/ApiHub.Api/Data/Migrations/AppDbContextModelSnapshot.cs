@@ -378,6 +378,9 @@ namespace ApiHub.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("ActiveEnvironmentId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("datetime(6)");
 
@@ -396,6 +399,8 @@ namespace ApiHub.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("ActiveEnvironmentId", "WorkspaceId");
 
                     b.HasIndex("WorkspaceId", "UserId")
                         .IsUnique();
@@ -549,6 +554,81 @@ namespace ApiHub.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ApiRequestTagAssignments");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.Environment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("WorkspaceId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("WorkspaceEnvironments");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("EnvironmentId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("WorkspaceEnvironmentVariables");
                 });
 
             modelBuilder.Entity("ApiHub.Api.Modules.Identity.Models.ApplicationUser", b =>
@@ -1037,6 +1117,12 @@ namespace ApiHub.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("ApiHub.Api.Modules.Environments.Models.Environment", null)
+                        .WithMany()
+                        .HasForeignKey("ActiveEnvironmentId", "WorkspaceId")
+                        .HasPrincipalKey("Id", "WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("User");
 
                     b.Navigation("Workspace");
@@ -1092,6 +1178,30 @@ namespace ApiHub.Api.Data.Migrations
                     b.HasOne("ApiHub.Api.Modules.Collections.Models.ApiRequestTag", null)
                         .WithMany()
                         .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.Environment", b =>
+                {
+                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ApiHub.Api.Models.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>
+                {
+                    b.HasOne("ApiHub.Api.Modules.Environments.Models.Environment", null)
+                        .WithMany()
+                        .HasForeignKey("EnvironmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

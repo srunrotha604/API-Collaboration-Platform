@@ -5,6 +5,7 @@ using ApiHub.Api.Modules.Collections.Models;
 using ApiHub.Api.Modules.Environments.Models;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
+using EnvironmentEntity = ApiHub.Api.Modules.Environments.Models.Environment;
 
 namespace ApiHub.Api.Data;
 
@@ -19,7 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<CollectionFolder> CollectionFolders => Set<CollectionFolder>();
     public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
     public DbSet<ApiEnvironment> Environments => Set<ApiEnvironment>();
-    public DbSet<EnvironmentVariable> EnvironmentVariables => Set<EnvironmentVariable>();
+    public DbSet<ApiHub.Api.Models.EnvironmentVariable> EnvironmentVariables
+        => Set<ApiHub.Api.Models.EnvironmentVariable>();
     public DbSet<RequestHistory> RequestHistories => Set<RequestHistory>();
 
     public DbSet<ApiRequestTag> ApiRequestTags => Set<ApiRequestTag>();
@@ -37,6 +39,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<ApiHub.Api.Modules.Environments.Models.Environment> WorkspaceEnvironments
         => Set<ApiHub.Api.Modules.Environments.Models.Environment>();
+
+    public DbSet<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable> WorkspaceEnvironmentVariables
+        => Set<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -89,6 +94,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany()
              .HasForeignKey(wm => wm.UserId)
              .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne<EnvironmentEntity>()
+             .WithMany()
+             .HasForeignKey(x => new { x.ActiveEnvironmentId, x.WorkspaceId })
+             .HasPrincipalKey(x => new { x.Id, x.WorkspaceId })
+             .OnDelete(DeleteBehavior.Restrict)
+             .IsRequired(false);
         });
 
         // ── WorkspaceInvitation ─────────────────────────────────────────────
@@ -244,7 +256,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         });
 
         // ── EnvironmentVariable ─────────────────────────────────────────────
-        builder.Entity<EnvironmentVariable>(e =>
+        builder.Entity<ApiHub.Api.Models.EnvironmentVariable>(e =>
         {
             e.HasKey(ev => new { ev.EnvironmentId, ev.Key });
             e.Property(ev => ev.Key).HasMaxLength(200);
@@ -517,6 +529,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             entity.HasIndex(x => new { x.WorkspaceId, x.Name })
                 .IsUnique();
 
+            entity.HasAlternateKey(x => new { x.Id, x.WorkspaceId });
+
             entity.HasIndex(x => x.CreatedByUserId);
 
             entity.HasOne<Workspace>()
@@ -528,6 +542,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .WithMany()
                 .HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── EnvironmentVariable (module) ─────────────────────────────────────
+        builder.Entity<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.Key)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(x => x.Value)
+                .HasColumnType("longtext")
+                .IsRequired();
+
+            entity.Property(x => x.IsSecret)
+                .IsRequired();
+
+            entity.Property(x => x.CreatedAt)
+                .IsRequired();
+
+            entity.Property(x => x.UpdatedAt)
+                .IsRequired();
+
+            entity.HasIndex(x => new { x.EnvironmentId, x.Key })
+                .IsUnique();
+
+            entity.HasIndex(x => x.UpdatedAt);
+
+            entity.HasOne<ApiHub.Api.Modules.Environments.Models.Environment>()
+                .WithMany()
+                .HasForeignKey(x => x.EnvironmentId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
