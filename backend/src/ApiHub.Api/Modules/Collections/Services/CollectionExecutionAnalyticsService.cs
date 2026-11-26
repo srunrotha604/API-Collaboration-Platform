@@ -406,4 +406,395 @@ public sealed class CollectionExecutionAnalyticsService(
                 .OrderByDescending(x => x.IncreasePercentage)
                 .ToList());
     }
+
+    public async Task<ExecutionLatencyPercentilesResponse> GetLatencyPercentilesAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (from.HasValue && to.HasValue && from > to)
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
+
+        if (!await authorizationService.CanViewAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections.AnyAsync(
+            x => x.Id == collectionId &&
+                 x.WorkspaceId == workspaceId,
+            cancellationToken);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        var query =
+            from history in db.RequestHistories.AsNoTracking()
+            join request in db.ApiRequests
+                on history.ApiRequestId equals request.Id
+            where request.CollectionId == collectionId
+            select history;
+
+        if (from.HasValue)
+            query = query.Where(x => x.StartedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(x => x.StartedAt <= to.Value);
+
+        var durations = await query
+            .Select(x => x.DurationMs)
+            .OrderBy(x => x)
+            .ToListAsync(cancellationToken);
+
+        if (durations.Count == 0)
+        {
+            return new ExecutionLatencyPercentilesResponse(
+                collectionId,
+                0,
+                null,
+                null,
+                null,
+                from,
+                to);
+        }
+
+        return new ExecutionLatencyPercentilesResponse(
+            collectionId,
+            durations.Count,
+            CalculatePercentile(durations, 0.50),
+            CalculatePercentile(durations, 0.95),
+            CalculatePercentile(durations, 0.99),
+            from,
+            to);
+    }
+
+    public async Task<RequestFailureAnalyticsResponse> GetFailureAnalyticsAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        DateTime? from,
+        DateTime? to,
+        int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (from.HasValue && to.HasValue && from > to)
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
+
+        if (!await authorizationService.CanViewAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections
+            .AnyAsync(
+                x => x.Id == collectionId &&
+                     x.WorkspaceId == workspaceId,
+                cancellationToken);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        limit = Math.Clamp(limit, 1, 100);
+
+        var query =
+            from history in db.RequestHistories.AsNoTracking()
+            join request in db.ApiRequests
+                on history.ApiRequestId equals request.Id
+            where request.CollectionId == collectionId
+            select new
+            {
+                History = history,
+                Request = request
+            };
+
+        if (from.HasValue)
+            query = query.Where(x => x.History.StartedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(x => x.History.StartedAt <= to.Value);
+
+        var totalExecutions = await query.LongCountAsync(cancellationToken);
+
+        var failedExecutions = await query
+            .LongCountAsync(
+                x => !x.History.IsSuccessful,
+                cancellationToken);
+
+        var failureRate = totalExecutions == 0
+            ? 0
+            : (double)failedExecutions / totalExecutions * 100;
+
+        var failedRecords = await query
+            .Where(x => !x.History.IsSuccessful)
+            .OrderByDescending(x => x.History.StartedAt)
+            .ToListAsync(cancellationToken);
+
+        var requestGroups = failedRecords
+            .GroupBy(x => x.Request.Id)
+            .Select(group =>
+            {
+                var latestFailure = group
+                    .OrderByDescending(x => x.History.StartedAt)
+                    .First();
+
+                var totalForRequest = query
+                    .Where(x => x.Request.Id == group.Key)
+                    .LongCount();
+
+                var statusCodes = group
+                    .Where(x => x.History.StatusCode.HasValue)
+                    .GroupBy(x => x.History.StatusCode!.Value)
+                    .ToDictionary(
+                        x => x.Key,
+                        x => (long)x.Count());
+
+                return new
+                {
+                    RequestId = group.Key,
+                    RequestName = latestFailure.Request.Name,
+                    Method = latestFailure.Request.Method,
+                    Url = latestFailure.Request.Url,
+                    TotalExecutions = totalForRequest,
+                    FailedExecutions = (long)group.Count(),
+                    LastFailedAt = latestFailure.History.StartedAt,
+                    LastErrorMessage = latestFailure.History.ErrorMessage,
+                    StatusCodeDistribution = statusCodes
+                };
+            })
+            .OrderByDescending(x => x.FailedExecutions)
+            .Take(limit)
+            .Select(x => new RequestFailureItemResponse(
+                x.RequestId,
+                x.RequestName,
+                x.Method,
+                x.Url,
+                x.TotalExecutions,
+                x.FailedExecutions,
+                x.TotalExecutions == 0
+                    ? 0
+                    : Math.Round((double)x.FailedExecutions / x.TotalExecutions * 100, 2),
+                x.LastFailedAt,
+                x.LastErrorMessage,
+                x.StatusCodeDistribution))
+            .ToList();
+
+        return new RequestFailureAnalyticsResponse(
+            collectionId,
+            totalExecutions,
+            failedExecutions,
+            Math.Round(failureRate, 2),
+            requestGroups);
+    }
+
+    public async Task<RequestHealthResponse> GetRequestHealthAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (from.HasValue && to.HasValue && from > to)
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
+
+        if (!await authorizationService.CanViewAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections
+            .AnyAsync(
+                x => x.Id == collectionId &&
+                     x.WorkspaceId == workspaceId,
+                cancellationToken);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        var query =
+            from history in db.RequestHistories.AsNoTracking()
+            join request in db.ApiRequests
+                on history.ApiRequestId equals request.Id
+            where request.CollectionId == collectionId
+            select new
+            {
+                Request = request,
+                History = history
+            };
+
+        if (from.HasValue)
+            query = query.Where(x => x.History.StartedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(x => x.History.StartedAt <= to.Value);
+
+        var groups = await query
+            .GroupBy(x => new
+            {
+                x.Request.Id,
+                x.Request.Name,
+                x.Request.Method
+            })
+            .Select(group => new
+            {
+                RequestId = group.Key.Id,
+                RequestName = group.Key.Name,
+                Method = group.Key.Method,
+                TotalExecutions = group.LongCount(),
+                SuccessfulExecutions = group.LongCount(
+                    x => x.History.IsSuccessful),
+                AverageDurationMs = group.Average(
+                    x => (double)x.History.DurationMs)
+            })
+            .ToListAsync(cancellationToken);
+
+        var requests = groups.Select(group =>
+        {
+            var successRate = group.TotalExecutions == 0
+                ? 0
+                : (double)group.SuccessfulExecutions /
+                  group.TotalExecutions * 100;
+
+            var failureRate = 100 - successRate;
+
+            var latencyScore = Math.Clamp(
+                (5000 - group.AverageDurationMs) / 4800 * 100,
+                0,
+                100);
+
+            var healthScore =
+                successRate * 0.50 +
+                latencyScore * 0.30 +
+                (100 - failureRate) * 0.20;
+
+            healthScore = Math.Round(healthScore, 2);
+
+            var healthStatus = healthScore switch
+            {
+                >= 90 => "Excellent",
+                >= 75 => "Good",
+                >= 50 => "Warning",
+                _ => "Critical"
+            };
+
+            return new RequestHealthItemResponse(
+                group.RequestId,
+                group.RequestName,
+                group.Method,
+                healthScore,
+                healthStatus,
+                group.TotalExecutions,
+                Math.Round(successRate, 2),
+                Math.Round(group.AverageDurationMs, 2),
+                Math.Round(failureRate, 2));
+        })
+        .OrderBy(x => x.HealthScore)
+        .ToList();
+
+        return new RequestHealthResponse(
+            collectionId,
+            requests.Count,
+            requests);
+    }
+
+    public async Task<CollectionHealthResponse> GetCollectionHealthAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken = default)
+    {
+        if (from.HasValue && to.HasValue && from > to)
+            throw new ArgumentException(
+                "The start date cannot be later than the end date.");
+
+        if (!await authorizationService.CanViewAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections
+            .AnyAsync(
+                x => x.Id == collectionId &&
+                     x.WorkspaceId == workspaceId,
+                cancellationToken);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        var query =
+            from history in db.RequestHistories.AsNoTracking()
+            join request in db.ApiRequests
+                on history.ApiRequestId equals request.Id
+            where request.CollectionId == collectionId
+            select history;
+
+        if (from.HasValue)
+            query = query.Where(x => x.StartedAt >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(x => x.StartedAt <= to.Value);
+
+        var totalExecutions = await query.LongCountAsync(cancellationToken);
+
+        var successfulExecutions = await query.LongCountAsync(
+            x => x.IsSuccessful,
+            cancellationToken);
+
+        var failedExecutions = totalExecutions - successfulExecutions;
+
+        var averageDurationMs = totalExecutions == 0
+            ? 0
+            : await query.AverageAsync(
+                x => (double)x.DurationMs,
+                cancellationToken);
+
+        var successRate = totalExecutions == 0
+            ? 0
+            : (double)successfulExecutions / totalExecutions * 100;
+
+        var latencyScore = totalExecutions == 0
+            ? 0
+            : Math.Clamp(
+                (5000 - averageDurationMs) / 4800 * 100,
+                0,
+                100);
+
+        var healthScore = totalExecutions == 0
+            ? 0
+            : successRate * 0.70 + latencyScore * 0.30;
+
+        healthScore = Math.Round(healthScore, 2);
+
+        var healthStatus = totalExecutions == 0
+            ? "NoData"
+            : healthScore switch
+            {
+                >= 90 => "Excellent",
+                >= 75 => "Good",
+                >= 50 => "Warning",
+                _ => "Critical"
+            };
+
+        return new CollectionHealthResponse(
+            collectionId,
+            healthScore,
+            healthStatus,
+            totalExecutions,
+            successfulExecutions,
+            failedExecutions,
+            Math.Round(successRate, 2),
+            Math.Round(averageDurationMs, 2));
+    }
+
+    private static double CalculatePercentile(
+        IReadOnlyList<long> sortedValues,
+        double percentile)
+    {
+        var index = (int)Math.Ceiling(
+            percentile * sortedValues.Count) - 1;
+
+        index = Math.Clamp(index, 0, sortedValues.Count - 1);
+
+        return sortedValues[index];
+    }
 }

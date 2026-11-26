@@ -1,6 +1,8 @@
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Realtime.DTOs;
+using ApiHub.Api.Modules.Realtime.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,13 +10,15 @@ namespace ApiHub.Api.Modules.Collections.Services;
 
 public sealed class CollectionFolderService(
     AppDbContext db,
-    WorkspaceAuthorizationService authorizationService)
+    WorkspaceAuthorizationService authorizationService,
+    WorkspaceEventPublisher eventPublisher)
 {
     public async Task<CollectionFolderResponse> CreateAsync(
         Guid workspaceId,
         Guid collectionId,
         string userId,
-        CreateCollectionFolderRequest request)
+        CreateCollectionFolderRequest request,
+        CancellationToken cancellationToken = default)
     {
         var isMember = await authorizationService.CanViewAsync(
             workspaceId,
@@ -78,7 +82,19 @@ public sealed class CollectionFolderService(
 
         db.CollectionFolders.Add(folder);
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.FolderCreatedAsync(
+            new FolderCreatedEvent(
+                workspaceId,
+                collectionId,
+                folder.Id,
+                folder.ParentFolderId,
+                folder.Name,
+                folder.Description,
+                folder.CreatedByUserId,
+                folder.CreatedAt),
+            cancellationToken);
 
         return MapToResponse(folder);
     }
@@ -155,7 +171,8 @@ public sealed class CollectionFolderService(
         Guid collectionId,
         Guid folderId,
         string userId,
-        UpdateCollectionFolderRequest request)
+        UpdateCollectionFolderRequest request,
+        CancellationToken cancellationToken = default)
     {
         var canManage = await authorizationService.CanManageMembersAsync(
             workspaceId,
@@ -198,7 +215,17 @@ public sealed class CollectionFolderService(
         folder.Description = request.Description?.Trim();
         folder.UpdatedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.FolderUpdatedAsync(
+            new FolderUpdatedEvent(
+                workspaceId,
+                collectionId,
+                folder.Id,
+                folder.Name,
+                folder.Description,
+                folder.UpdatedAt),
+            cancellationToken);
 
         return MapToResponse(folder);
     }
@@ -208,7 +235,8 @@ public sealed class CollectionFolderService(
         Guid collectionId,
         Guid folderId,
         string userId,
-        MoveCollectionFolderRequest request)
+        MoveCollectionFolderRequest request,
+        CancellationToken cancellationToken = default)
     {
         var canManage = await authorizationService.CanManageMembersAsync(
             workspaceId,
@@ -263,10 +291,22 @@ public sealed class CollectionFolderService(
             }
         }
 
+        var oldParentFolderId = folder.ParentFolderId;
+
         folder.ParentFolderId = request.ParentFolderId;
         folder.UpdatedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.FolderMovedAsync(
+            new FolderMovedEvent(
+                workspaceId,
+                collectionId,
+                folder.Id,
+                oldParentFolderId,
+                folder.ParentFolderId,
+                folder.UpdatedAt),
+            cancellationToken);
 
         return true;
     }
@@ -339,7 +379,8 @@ public sealed class CollectionFolderService(
         Guid workspaceId,
         Guid collectionId,
         Guid folderId,
-        string userId)
+        string userId,
+        CancellationToken cancellationToken = default)
     {
         var canManage = await authorizationService.CanManageMembersAsync(
             workspaceId,
@@ -374,9 +415,21 @@ public sealed class CollectionFolderService(
                 descendantIds.Contains(x.Id))
             .ToListAsync();
 
+        var deletedFolderIds = descendantIds
+            .Append(folder.Id)
+            .ToList();
+
         db.CollectionFolders.RemoveRange(foldersToDelete);
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.FolderDeletedAsync(
+            new FolderDeletedEvent(
+                workspaceId,
+                collectionId,
+                folder.Id,
+                deletedFolderIds),
+            cancellationToken);
 
         return true;
     }

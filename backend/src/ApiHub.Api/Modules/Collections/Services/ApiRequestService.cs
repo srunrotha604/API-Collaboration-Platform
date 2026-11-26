@@ -2,6 +2,8 @@ using System.Text.Json;
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Realtime.DTOs;
+using ApiHub.Api.Modules.Realtime.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +11,8 @@ namespace ApiHub.Api.Modules.Collections.Services;
 
 public sealed class ApiRequestService(
     AppDbContext db,
-    WorkspaceAuthorizationService authorizationService)
+    WorkspaceAuthorizationService authorizationService,
+    WorkspaceEventPublisher eventPublisher)
 {
     public async Task<ApiRequestResponse> CreateAsync(
         Guid workspaceId,
@@ -77,6 +80,18 @@ public sealed class ApiRequestService(
         db.ApiRequests.Add(apiRequest);
 
         await db.SaveChangesAsync();
+
+        await eventPublisher.ApiRequestCreatedAsync(
+            new ApiRequestCreatedEvent(
+                workspaceId,
+                collectionId,
+                apiRequest.Id,
+                apiRequest.FolderId,
+                apiRequest.Name,
+                apiRequest.Method,
+                apiRequest.Url,
+                apiRequest.CreatedByUserId,
+                apiRequest.CreatedAt));
 
         return MapToResponse(apiRequest);
     }
@@ -231,6 +246,17 @@ public sealed class ApiRequestService(
         apiRequest.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
+
+        await eventPublisher.ApiRequestUpdatedAsync(
+            new ApiRequestUpdatedEvent(
+                workspaceId,
+                collectionId,
+                apiRequest.Id,
+                apiRequest.FolderId,
+                apiRequest.Name,
+                apiRequest.Method,
+                apiRequest.Url,
+                apiRequest.UpdatedAt));
 
         return MapToResponse(apiRequest);
     }
@@ -477,10 +503,21 @@ public sealed class ApiRequestService(
 
         await ValidateFolderAsync(collectionId, request.FolderId);
 
+        var oldFolderId = apiRequest.FolderId;
+
         apiRequest.FolderId = request.FolderId;
         apiRequest.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
+
+        await eventPublisher.ApiRequestMovedAsync(
+            new ApiRequestMovedEvent(
+                workspaceId,
+                collectionId,
+                apiRequest.Id,
+                oldFolderId,
+                apiRequest.FolderId,
+                apiRequest.UpdatedAt));
 
         return true;
     }
@@ -517,10 +554,12 @@ public sealed class ApiRequestService(
         if (request is null)
             return false;
 
+        var folderId = request.FolderId;
+
         var requests = await db.ApiRequests
             .Where(x =>
                 x.CollectionId == collectionId &&
-                x.FolderId == request.FolderId)
+                x.FolderId == folderId)
             .OrderBy(x => x.SortOrder)
             .ThenBy(x => x.Id)
             .ToListAsync();
@@ -546,6 +585,16 @@ public sealed class ApiRequestService(
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        await eventPublisher.ApiRequestReorderedAsync(
+            new ApiRequestReorderedEvent(
+                workspaceId,
+                collectionId,
+                folderId,
+                requests
+                    .OrderBy(x => x.SortOrder)
+                    .Select(x => x.Id)
+                    .ToList()));
 
         return true;
     }
@@ -577,9 +626,19 @@ public sealed class ApiRequestService(
         if (apiRequest is null)
             return false;
 
+        var deletedRequestId = apiRequest.Id;
+        var deletedFolderId = apiRequest.FolderId;
+
         db.ApiRequests.Remove(apiRequest);
 
         await db.SaveChangesAsync();
+
+        await eventPublisher.ApiRequestDeletedAsync(
+            new ApiRequestDeletedEvent(
+                workspaceId,
+                collectionId,
+                deletedRequestId,
+                deletedFolderId));
 
         return true;
     }

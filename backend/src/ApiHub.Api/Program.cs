@@ -23,6 +23,8 @@ using ApiHub.Api.Modules.Collections.Services;
 using ApiHub.Api.Modules.Workspaces.Endpoints;
 using ApiHub.Api.Modules.Workspaces.Models;
 using ApiHub.Api.Modules.Workspaces.Services;
+using ApiHub.Api.Modules.Realtime.Hubs;
+using ApiHub.Api.Modules.Realtime.Services;
 
 // Bootstrap logger — catches startup errors before full Serilog config loads
 Log.Logger = new LoggerConfiguration()
@@ -140,6 +142,11 @@ try
     builder.Services.AddScoped<ApiRequestFileReader>();
     builder.Services.AddScoped<ApiRequestBinaryFileService>();
     builder.Services.AddScoped<CollectionExecutionAnalyticsService>();
+    builder.Services.AddScoped<WorkspaceExecutionAnalyticsService>();
+    builder.Services.AddSingleton<WorkspaceConnectionTracker>();
+    builder.Services.AddSingleton<WorkspacePresenceService>();
+    builder.Services.AddSingleton<WorkspaceActivityService>();
+    builder.Services.AddScoped<WorkspaceEventPublisher>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
     builder.Services.AddControllers();
@@ -205,6 +212,10 @@ try
 
     api.MapGroup("/workspaces/{workspaceId:guid}/collections")
         .MapCollectionEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}")
+        .MapWorkspaceExecutionAnalyticsEndpoints()
         .RequireAuthorization();
 
     api.MapGroup(
@@ -306,6 +317,8 @@ try
     .WithTags("Info");
 
     // /health/live  — is the process up? (used by Docker/K8s restart policy)
+    app.MapHub<WorkspaceHub>("/hubs/workspaces");
+
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("live"),

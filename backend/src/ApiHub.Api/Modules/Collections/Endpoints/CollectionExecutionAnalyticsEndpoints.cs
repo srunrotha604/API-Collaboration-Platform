@@ -168,6 +168,160 @@ public static class CollectionExecutionAnalyticsEndpoints
             }
         }).RequireAuthorization();
 
+        group.MapGet("/analytics/latency-percentiles", async (
+            Guid workspaceId,
+            Guid collectionId,
+            DateTime? from,
+            DateTime? to,
+            ICurrentUserService currentUser,
+            CollectionExecutionAnalyticsService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.GetLatencyPercentilesAsync(
+                    workspaceId,
+                    collectionId,
+                    currentUser.UserId,
+                    from,
+                    to,
+                    cancellationToken);
+
+                return Results.Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        }).RequireAuthorization();
+
+        group.MapGet("/analytics/failures", async (
+            Guid workspaceId,
+            Guid collectionId,
+            DateTime? from,
+            DateTime? to,
+            ICurrentUserService currentUser,
+            CollectionExecutionAnalyticsService service,
+            CancellationToken cancellationToken,
+            int limit = 20) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.GetFailureAnalyticsAsync(
+                    workspaceId,
+                    collectionId,
+                    currentUser.UserId,
+                    from,
+                    to,
+                    limit,
+                    cancellationToken);
+
+                return Results.Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        }).RequireAuthorization();
+
+        group.MapGet("/analytics/request-health", async (
+            Guid workspaceId,
+            Guid collectionId,
+            DateTime? from,
+            DateTime? to,
+            ICurrentUserService currentUser,
+            CollectionExecutionAnalyticsService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.GetRequestHealthAsync(
+                    workspaceId,
+                    collectionId,
+                    currentUser.UserId,
+                    from,
+                    to,
+                    cancellationToken);
+
+                return Results.Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        }).RequireAuthorization();
+
+        group.MapGet("/analytics/health", async (
+            Guid workspaceId,
+            Guid collectionId,
+            DateTime? from,
+            DateTime? to,
+            ICurrentUserService currentUser,
+            CollectionExecutionAnalyticsService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (string.IsNullOrWhiteSpace(currentUser.UserId))
+                return Results.Unauthorized();
+
+            try
+            {
+                var result = await service.GetCollectionHealthAsync(
+                    workspaceId,
+                    collectionId,
+                    currentUser.UserId,
+                    from,
+                    to,
+                    cancellationToken);
+
+                return Results.Ok(result);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Results.Forbid();
+            }
+            catch (KeyNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        }).RequireAuthorization();
+
         return group;
     }
 }

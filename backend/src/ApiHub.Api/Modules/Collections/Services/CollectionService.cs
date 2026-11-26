@@ -1,6 +1,8 @@
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Realtime.DTOs;
+using ApiHub.Api.Modules.Realtime.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,12 +10,14 @@ namespace ApiHub.Api.Modules.Collections.Services;
 
 public sealed class CollectionService(
     AppDbContext db,
-    WorkspaceAuthorizationService authorizationService)
+    WorkspaceAuthorizationService authorizationService,
+    WorkspaceEventPublisher eventPublisher)
 {
     public async Task<CollectionResponse> CreateAsync(
         Guid workspaceId,
         string userId,
-        CreateCollectionRequest request)
+        CreateCollectionRequest request,
+        CancellationToken cancellationToken = default)
     {
         var isMember = await authorizationService.CanViewAsync(
             workspaceId,
@@ -51,7 +55,17 @@ public sealed class CollectionService(
 
         db.Collections.Add(collection);
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.CollectionCreatedAsync(
+            new CollectionCreatedEvent(
+                workspaceId,
+                collection.Id,
+                collection.Name,
+                collection.Description,
+                collection.CreatedByUserId,
+                collection.CreatedAt),
+            cancellationToken);
 
         return MapToResponse(collection);
     }
@@ -113,7 +127,8 @@ public sealed class CollectionService(
         Guid workspaceId,
         Guid collectionId,
         string userId,
-        UpdateCollectionRequest request)
+        UpdateCollectionRequest request,
+        CancellationToken cancellationToken = default)
     {
         var canManage = await authorizationService
             .CanManageMembersAsync(workspaceId, userId);
@@ -152,7 +167,16 @@ public sealed class CollectionService(
         collection.Description = request.Description?.Trim();
         collection.UpdatedAt = DateTime.UtcNow;
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.CollectionUpdatedAsync(
+            new CollectionUpdatedEvent(
+                workspaceId,
+                collection.Id,
+                collection.Name,
+                collection.Description,
+                collection.UpdatedAt),
+            cancellationToken);
 
         return MapToResponse(collection);
     }
@@ -160,7 +184,8 @@ public sealed class CollectionService(
     public async Task<bool> DeleteAsync(
         Guid workspaceId,
         Guid collectionId,
-        string userId)
+        string userId,
+        CancellationToken cancellationToken = default)
     {
         var canManage = await authorizationService
             .CanManageMembersAsync(workspaceId, userId);
@@ -181,9 +206,15 @@ public sealed class CollectionService(
             return false;
         }
 
+        var deletedCollectionId = collection.Id;
+
         db.Collections.Remove(collection);
 
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+
+        await eventPublisher.CollectionDeletedAsync(
+            new CollectionDeletedEvent(workspaceId, deletedCollectionId),
+            cancellationToken);
 
         return true;
     }
