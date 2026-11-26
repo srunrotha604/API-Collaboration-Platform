@@ -17,6 +17,7 @@ using ApiHub.Api.Infrastructure;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Identity.Endpoints;
 using ApiHub.Api.Modules.Identity.Models;
+using ApiHub.Api.Modules.Identity.Services;
 
 // Bootstrap logger — catches startup errors before full Serilog config loads
 Log.Logger = new LoggerConfiguration()
@@ -110,6 +111,10 @@ try
                   .AllowAnyMethod()
                   .AllowCredentials());
     });
+
+    // ── Application services ──────────────────────────────────────────────────
+    builder.Services.AddScoped<TokenService>();
+    builder.Services.AddScoped<RefreshTokenService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();

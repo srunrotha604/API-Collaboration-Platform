@@ -7,6 +7,8 @@ namespace ApiHub.Api.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser>(options)
 {
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
     public DbSet<Collection> Collections => Set<Collection>();
@@ -144,6 +146,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
             e.HasIndex(h => h.UserId);
             e.HasIndex(h => h.ExecutedAt);
+        });
+
+        // ── RefreshToken ────────────────────────────────────────────────────
+        builder.Entity<RefreshToken>(e =>
+        {
+            e.HasKey(x => x.Id);
+
+            e.Property(x => x.TokenHash)
+             .HasMaxLength(64)
+             .IsRequired();
+
+            e.Property(x => x.UserId)
+             .IsRequired();
+
+            e.HasIndex(x => x.TokenHash)
+             .IsUnique();
+
+            e.HasIndex(x => x.UserId);
+
+            e.HasOne<ApplicationUser>()
+             .WithMany()
+             .HasForeignKey(x => x.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
