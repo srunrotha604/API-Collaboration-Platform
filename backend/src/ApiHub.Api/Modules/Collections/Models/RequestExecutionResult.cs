@@ -15,5 +15,6 @@ public sealed record RequestExecutionResult(
     string? ErrorMessage,
     DateTime StartedAt,
     DateTime CompletedAt,
-    bool ResponseBodyTruncated = false
+    bool ResponseBodyTruncated = false,
+    long? ResponseSizeBytes = null
 );

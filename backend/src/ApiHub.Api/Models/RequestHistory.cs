@@ -34,5 +34,15 @@ public class RequestHistory
 
     public DateTime? CompletedAt { get; set; }
 
+    public string? ReasonPhrase { get; set; }
+
+    public string ResponseHeadersJson { get; set; } = "{}";
+
+    public string? ContentType { get; set; }
+
+    public long? ResponseSizeBytes { get; set; }
+
+    public bool ResponseBodyTruncated { get; set; }
+
     public ApplicationUser User { get; set; } = null!;
 }

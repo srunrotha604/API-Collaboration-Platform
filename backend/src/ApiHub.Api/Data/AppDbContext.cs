@@ -191,6 +191,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(r => r.FolderId);
             e.HasIndex(r => r.CreatedByUserId);
             e.HasIndex(r => new { r.CollectionId, r.FolderId, r.SortOrder });
+            e.HasIndex(r => r.BinaryFileId);
 
             e.HasOne(r => r.Collection)
              .WithMany(c => c.Requests)
@@ -206,6 +207,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany()
              .HasForeignKey(r => r.CreatedByUserId)
              .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne<ApiHub.Api.Modules.Collections.Models.ApiRequestFile>()
+             .WithMany()
+             .HasForeignKey(r => r.BinaryFileId)
+             .OnDelete(DeleteBehavior.SetNull);
         });
 
         // ── ApiEnvironment ──────────────────────────────────────────────────
@@ -245,6 +251,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(h => h.IsSuccessful).IsRequired();
             e.Property(h => h.ErrorMessage).HasMaxLength(2000);
             e.Property(h => h.StartedAt).IsRequired();
+
+            e.Property(h => h.ReasonPhrase).HasMaxLength(200);
+            e.Property(h => h.ResponseHeadersJson).HasColumnType("longtext").IsRequired();
+            e.Property(h => h.ContentType).HasMaxLength(255);
+            e.Property(h => h.ResponseSizeBytes);
+            e.Property(h => h.ResponseBodyTruncated).IsRequired();
 
             e.HasIndex(h => new { h.ApiRequestId, h.StartedAt });
             e.HasIndex(h => new { h.UserId, h.StartedAt });

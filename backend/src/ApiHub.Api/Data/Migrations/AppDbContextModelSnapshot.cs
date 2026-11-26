@@ -52,6 +52,9 @@ namespace ApiHub.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("BinaryFileId")
+                        .HasColumnType("char(36)");
+
                     b.Property<string>("Body")
                         .HasColumnType("longtext");
 
@@ -124,6 +127,8 @@ namespace ApiHub.Api.Data.Migrations
                         .HasColumnType("varchar(4000)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BinaryFileId");
 
                     b.HasIndex("CollectionId");
 
@@ -249,6 +254,10 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
                     b.Property<long>("DurationMs")
                         .HasColumnType("bigint");
 
@@ -264,6 +273,10 @@ namespace ApiHub.Api.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("varchar(10)");
 
+                    b.Property<string>("ReasonPhrase")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
                     b.Property<string>("RequestBody")
                         .HasColumnType("longtext");
 
@@ -273,8 +286,18 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<string>("ResponseBody")
                         .HasColumnType("longtext");
 
+                    b.Property<bool>("ResponseBodyTruncated")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("ResponseHeaders")
                         .HasColumnType("longtext");
+
+                    b.Property<string>("ResponseHeadersJson")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<long?>("ResponseSizeBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("datetime(6)");
@@ -830,6 +853,11 @@ namespace ApiHub.Api.Data.Migrations
 
             modelBuilder.Entity("ApiHub.Api.Models.ApiRequest", b =>
                 {
+                    b.HasOne("ApiHub.Api.Modules.Collections.Models.ApiRequestFile", null)
+                        .WithMany()
+                        .HasForeignKey("BinaryFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ApiHub.Api.Models.Collection", "Collection")
                         .WithMany("Requests")
                         .HasForeignKey("CollectionId")

@@ -137,6 +137,10 @@ try
     builder.Services.AddScoped<IOutboundRequestPolicy, PublicOutboundRequestPolicy>();
     builder.Services.AddScoped<HttpRequestExecutionService>();
     builder.Services.AddScoped<ApiRequestFileStorageService>();
+    builder.Services.AddScoped<ApiRequestFileReader>();
+    builder.Services.AddScoped<ApiRequestBinaryFileService>();
+    builder.Services.AddScoped<CollectionExecutionAnalyticsService>();
+    builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -204,6 +208,10 @@ try
         .RequireAuthorization();
 
     api.MapGroup(
+            "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}")
+        .MapCollectionExecutionAnalyticsEndpoints();
+
+    api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/folders")
         .MapCollectionFolderEndpoints()
         .RequireAuthorization();
@@ -241,6 +249,11 @@ try
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
         .MapApiRequestFileEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
+        .MapApiRequestBinaryFileEndpoints()
         .RequireAuthorization();
 
     api.MapPost("/workspace-invitations/accept", async (

@@ -14,10 +14,12 @@ namespace ApiHub.Api.Modules.Collections.Services;
 public sealed class HttpRequestExecutionService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
-    IOutboundRequestPolicy outboundRequestPolicy)
+    IOutboundRequestPolicy outboundRequestPolicy,
+    ApiRequestFileReader fileReader)
 {
     private const int MaxResponseBodyBytes = 5 * 1024 * 1024;
     private const int MaxRequestBodyBytes = 5 * 1024 * 1024;
+    private const long MaxMultipartFileBytes = 20 * 1024 * 1024;
     private const int ResponseReadBufferSize = 81920;
 
     private static readonly HashSet<string> AllowedMethods =
@@ -30,6 +32,15 @@ public sealed class HttpRequestExecutionService(
             "DELETE",
             "HEAD",
             "OPTIONS"
+        };
+
+    private static readonly HashSet<string> SensitiveResponseHeaders =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Set-Cookie",
+            "Authorization",
+            "Proxy-Authorization",
+            "X-Api-Key"
         };
 
     private static readonly HashSet<string> RestrictedHeaders =
@@ -77,25 +88,6 @@ public sealed class HttpRequestExecutionService(
 
         ValidateRequestHeaders(request.HeadersJson);
 
-        List<ApiRequestFormDataItem>? formDataItems = null;
-
-        if (request.BodyType?.Equals(
-            "form-data",
-            StringComparison.OrdinalIgnoreCase) == true)
-        {
-            formDataItems =
-                JsonSerializer.Deserialize<List<ApiRequestFormDataItem>>(
-                    request.FormDataJson)
-                ?? new List<ApiRequestFormDataItem>();
-
-            if (formDataItems.Any(x =>
-                x.Type.Equals("file", StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new ArgumentException(
-                    "File uploads require the dedicated upload workflow.");
-            }
-        }
-
         ValidateRequestBody(
             request.Body,
             request.BodyType,
@@ -122,10 +114,35 @@ public sealed class HttpRequestExecutionService(
                 VersionPolicy = HttpVersionPolicy.RequestVersionExact
             };
 
-            message.Content = CreateContent(
-                request.Body,
-                request.BodyType,
-                formDataItems);
+            if (request.BodyType?.Equals(
+                "form-data",
+                StringComparison.OrdinalIgnoreCase) == true)
+            {
+                var formData =
+                    JsonSerializer.Deserialize<List<ApiRequestFormDataItem>>(
+                        request.FormDataJson)
+                    ?? new List<ApiRequestFormDataItem>();
+
+                message.Content = await CreateMultipartContentAsync(
+                    formData,
+                    request.Id,
+                    cancellationToken);
+            }
+            else if (request.BodyType?.Equals(
+                "binary",
+                StringComparison.OrdinalIgnoreCase) == true)
+            {
+                message.Content = await CreateBinaryContentAsync(
+                    request.BinaryFileId,
+                    request.Id,
+                    cancellationToken);
+            }
+            else
+            {
+                message.Content = CreateContent(
+                    request.Body,
+                    request.BodyType);
+            }
 
             AddRequestHeaders(message, request.HeadersJson);
 
@@ -154,6 +171,8 @@ public sealed class HttpRequestExecutionService(
                 message,
                 HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken);
+
+            var responseSizeBytes = response.Content.Headers.ContentLength;
 
             var (responseBody, responseBodyTruncated) =
                 await ReadResponseBodyAsync(
@@ -187,7 +206,8 @@ public sealed class HttpRequestExecutionService(
                 null,
                 startedAt,
                 completedAt,
-                responseBodyTruncated);
+                responseBodyTruncated,
+                responseSizeBytes);
 
             await SaveHistoryAsync(result, userId, cancellationToken);
 
@@ -333,8 +353,7 @@ public sealed class HttpRequestExecutionService(
                 break;
 
             case "binary":
-                throw new ArgumentException(
-                    $"The '{bodyType}' body type is not supported yet.");
+                break;
 
             default:
                 throw new ArgumentException(
@@ -445,6 +464,13 @@ public sealed class HttpRequestExecutionService(
         string userId,
         CancellationToken cancellationToken)
     {
+        var safeHeaders = result.ResponseHeaders
+            .Where(header =>
+                !SensitiveResponseHeaders.Contains(header.Key))
+            .ToDictionary(
+                header => header.Key,
+                header => header.Value);
+
         var history = new RequestHistory
         {
             Id = result.ExecutionId,
@@ -457,7 +483,12 @@ public sealed class HttpRequestExecutionService(
             IsSuccessful = result.IsSuccessful,
             ErrorMessage = result.ErrorMessage,
             StartedAt = result.StartedAt,
-            CompletedAt = result.CompletedAt
+            CompletedAt = result.CompletedAt,
+            ReasonPhrase = result.ReasonPhrase,
+            ResponseHeadersJson = JsonSerializer.Serialize(safeHeaders),
+            ContentType = result.ContentType,
+            ResponseSizeBytes = result.ResponseSizeBytes,
+            ResponseBodyTruncated = result.ResponseBodyTruncated
         };
 
         db.RequestHistories.Add(history);
@@ -497,6 +528,16 @@ public sealed class HttpRequestExecutionService(
                 continue;
             }
 
+            // The multipart boundary is generated by MultipartFormDataContent;
+            // discard any user-supplied Content-Type to avoid a conflict.
+            if (header.Key.Equals(
+                "Content-Type",
+                StringComparison.OrdinalIgnoreCase) &&
+                message.Content is MultipartFormDataContent)
+            {
+                continue;
+            }
+
             if (RestrictedHeaders.Contains(header.Key))
                 throw new ArgumentException(
                     $"The '{header.Key}' header cannot be set manually.");
@@ -519,18 +560,12 @@ public sealed class HttpRequestExecutionService(
 
     private static HttpContent? CreateContent(
         string? body,
-        string? bodyType,
-        List<ApiRequestFormDataItem>? formDataItems = null)
+        string? bodyType)
     {
         if (bodyType is null ||
             bodyType.Equals("none", StringComparison.OrdinalIgnoreCase))
         {
             return null;
-        }
-
-        if (bodyType.Equals("form-data", StringComparison.OrdinalIgnoreCase))
-        {
-            return CreateMultipartContent(formDataItems ?? new List<ApiRequestFormDataItem>());
         }
 
         if (string.IsNullOrEmpty(body))
@@ -558,45 +593,104 @@ public sealed class HttpRequestExecutionService(
         };
     }
 
-    private static MultipartFormDataContent CreateMultipartContent(
-        List<ApiRequestFormDataItem> items)
+    private async Task<MultipartFormDataContent> CreateMultipartContentAsync(
+        List<ApiRequestFormDataItem> items,
+        Guid requestId,
+        CancellationToken cancellationToken)
     {
+        var fileIds = items
+            .Where(x =>
+                x.Type.Equals("file", StringComparison.OrdinalIgnoreCase) &&
+                x.FileId is not null)
+            .Select(x => x.FileId!.Value)
+            .ToList();
+
+        if (fileIds.Count > 0)
+        {
+            var totalBytes = await db.ApiRequestFiles
+                .Where(x =>
+                    fileIds.Contains(x.Id) &&
+                    x.ApiRequestId == requestId)
+                .SumAsync(x => x.SizeBytes, cancellationToken);
+
+            if (totalBytes > MaxMultipartFileBytes)
+                throw new ArgumentException(
+                    "Total multipart file size cannot exceed 20 MiB.");
+        }
+
         var content = new MultipartFormDataContent();
 
-        foreach (var item in items)
+        try
         {
-            if (string.IsNullOrWhiteSpace(item.Key))
+            foreach (var item in items)
             {
-                content.Dispose();
-                throw new ArgumentException(
-                    "Form-data field name cannot be empty.");
+                if (string.IsNullOrWhiteSpace(item.Key))
+                    throw new ArgumentException(
+                        "Form-data field name cannot be empty.");
+
+                if (item.Type.Equals(
+                    "text",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    content.Add(
+                        new StringContent(item.Value ?? string.Empty),
+                        item.Key);
+                }
+                else if (item.Type.Equals(
+                    "file",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    if (item.FileId is null)
+                        throw new ArgumentException(
+                            "File ID is required for file form-data fields.");
+
+                    var (file, bytes) = await fileReader.ReadAsync(
+                        item.FileId.Value,
+                        requestId,
+                        cancellationToken);
+
+                    var fileContent = new ByteArrayContent(bytes);
+                    fileContent.Headers.ContentType =
+                        new System.Net.Http.Headers.MediaTypeHeaderValue(
+                            file.ContentType);
+
+                    content.Add(fileContent, item.Key, file.OriginalFileName);
+                }
+                else
+                {
+                    throw new ArgumentException(
+                        $"Unsupported form-data field type: {item.Type}");
+                }
             }
 
-            if (item.Type.Equals(
-                "text",
-                StringComparison.OrdinalIgnoreCase))
-            {
-                content.Add(
-                    new StringContent(item.Value ?? string.Empty),
-                    item.Key);
-            }
-            else if (item.Type.Equals(
-                "file",
-                StringComparison.OrdinalIgnoreCase))
-            {
-                content.Dispose();
-
-                throw new ArgumentException(
-                    "File uploads require the dedicated upload workflow.");
-            }
-            else
-            {
-                content.Dispose();
-
-                throw new ArgumentException(
-                    $"Unsupported form-data field type: {item.Type}");
-            }
+            return content;
         }
+        catch
+        {
+            content.Dispose();
+            throw;
+        }
+    }
+
+    private async Task<HttpContent> CreateBinaryContentAsync(
+        Guid? fileId,
+        Guid requestId,
+        CancellationToken cancellationToken)
+    {
+        if (fileId is null)
+            throw new ArgumentException(
+                "A binary file must be selected.");
+
+        var (file, bytes) = await fileReader.ReadAsync(
+            fileId.Value,
+            requestId,
+            cancellationToken);
+
+        var content = new ByteArrayContent(bytes);
+
+        content.Headers.ContentType =
+            new System.Net.Http.Headers.MediaTypeHeaderValue(
+                file.ContentType);
 
         return content;
     }

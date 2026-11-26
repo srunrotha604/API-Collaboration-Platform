@@ -212,6 +212,15 @@ public sealed class ApiRequestService(
 
         apiRequest.Body = request.Body;
         apiRequest.BodyType = request.BodyType;
+
+        if (!string.Equals(
+            request.BodyType,
+            "binary",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            apiRequest.BinaryFileId = null;
+        }
+
         apiRequest.FormDataJson = JsonSerializer.Serialize(
             request.FormData ?? new List<ApiRequestFormDataItem>());
         apiRequest.FolderId = request.FolderId;

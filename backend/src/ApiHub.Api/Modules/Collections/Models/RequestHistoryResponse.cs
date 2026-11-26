@@ -11,5 +11,10 @@ public sealed record RequestHistoryResponse(
     bool IsSuccessful,
     string? ErrorMessage,
     DateTime StartedAt,
-    DateTime? CompletedAt
+    DateTime? CompletedAt,
+    string? ReasonPhrase,
+    Dictionary<string, string[]> ResponseHeaders,
+    string? ContentType,
+    long? ResponseSizeBytes,
+    bool ResponseBodyTruncated
 );
