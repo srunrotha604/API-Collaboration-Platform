@@ -38,6 +38,10 @@ apps/desktop/src-tauri/target/
 .env
 .env.local
 
+# Logs
+logs/
+*.log
+
 # macOS
 .DS_Store
 .AppleDouble

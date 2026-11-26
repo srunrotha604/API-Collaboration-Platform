@@ -19,10 +19,130 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<WorkspaceMember>()
-            .HasKey(wm => new { wm.WorkspaceId, wm.UserId });
+        // ── User ────────────────────────────────────────────────────────────
+        builder.Entity<AppUser>(e =>
+        {
+            e.Property(u => u.DisplayName).HasMaxLength(100);
+        });
 
-        builder.Entity<EnvironmentVariable>()
-            .HasKey(ev => new { ev.EnvironmentId, ev.Key });
+        // ── Workspace ───────────────────────────────────────────────────────
+        builder.Entity<Workspace>(e =>
+        {
+            e.HasKey(w => w.Id);
+            e.Property(w => w.Name).HasMaxLength(200).IsRequired();
+            e.Property(w => w.Description).HasMaxLength(1000);
+
+            e.HasOne(w => w.Owner)
+             .WithMany()
+             .HasForeignKey(w => w.OwnerId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── WorkspaceMember ─────────────────────────────────────────────────
+        builder.Entity<WorkspaceMember>(e =>
+        {
+            e.HasKey(wm => new { wm.WorkspaceId, wm.UserId });
+
+            e.HasOne(wm => wm.Workspace)
+             .WithMany(w => w.Members)
+             .HasForeignKey(wm => wm.WorkspaceId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(wm => wm.User)
+             .WithMany()
+             .HasForeignKey(wm => wm.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── Collection ──────────────────────────────────────────────────────
+        builder.Entity<Collection>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Name).HasMaxLength(200).IsRequired();
+            e.Property(c => c.Description).HasMaxLength(1000);
+
+            e.HasOne(c => c.Workspace)
+             .WithMany(w => w.Collections)
+             .HasForeignKey(c => c.WorkspaceId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── CollectionFolder ────────────────────────────────────────────────
+        builder.Entity<CollectionFolder>(e =>
+        {
+            e.HasKey(f => f.Id);
+            e.Property(f => f.Name).HasMaxLength(200).IsRequired();
+
+            e.HasOne(f => f.Collection)
+             .WithMany(c => c.Folders)
+             .HasForeignKey(f => f.CollectionId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            // Self-referencing: restrict to avoid cascade cycle
+            e.HasOne<CollectionFolder>()
+             .WithMany()
+             .HasForeignKey(f => f.ParentFolderId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── ApiRequest ──────────────────────────────────────────────────────
+        builder.Entity<ApiRequest>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Name).HasMaxLength(200).IsRequired();
+            e.Property(r => r.Method).HasMaxLength(10).IsRequired();
+            e.Property(r => r.Url).HasMaxLength(2000).IsRequired();
+
+            e.HasOne(r => r.Collection)
+             .WithMany(c => c.Requests)
+             .HasForeignKey(r => r.CollectionId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(r => r.Folder)
+             .WithMany(f => f.Requests)
+             .HasForeignKey(r => r.FolderId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // ── ApiEnvironment ──────────────────────────────────────────────────
+        builder.Entity<ApiEnvironment>(e =>
+        {
+            e.HasKey(env => env.Id);
+            e.Property(env => env.Name).HasMaxLength(200).IsRequired();
+
+            e.HasOne(env => env.Workspace)
+             .WithMany()
+             .HasForeignKey(env => env.WorkspaceId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── EnvironmentVariable ─────────────────────────────────────────────
+        builder.Entity<EnvironmentVariable>(e =>
+        {
+            e.HasKey(ev => new { ev.EnvironmentId, ev.Key });
+            e.Property(ev => ev.Key).HasMaxLength(200);
+            e.Property(ev => ev.Value).HasMaxLength(4000);
+
+            e.HasOne(ev => ev.Environment)
+             .WithMany(env => env.Variables)
+             .HasForeignKey(ev => ev.EnvironmentId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ── RequestHistory ──────────────────────────────────────────────────
+        builder.Entity<RequestHistory>(e =>
+        {
+            e.HasKey(h => h.Id);
+            e.Property(h => h.Method).HasMaxLength(10).IsRequired();
+            e.Property(h => h.Url).HasMaxLength(2000).IsRequired();
+
+            e.HasOne(h => h.User)
+             .WithMany()
+             .HasForeignKey(h => h.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasIndex(h => h.UserId);
+            e.HasIndex(h => h.ExecutedAt);
+        });
     }
 }
