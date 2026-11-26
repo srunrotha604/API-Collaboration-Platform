@@ -1,6 +1,9 @@
+using ApiHub.Api.Data;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
 
 namespace ApiHub.Api.Modules.Identity.Endpoints;
 
@@ -61,7 +64,8 @@ public static class IdentityEndpoints
 
         endpoints.MapPost("/auth/register", async (
             RegisterRequest request,
-            UserManager<ApplicationUser> userManager) =>
+            UserManager<ApplicationUser> userManager,
+            IWebHostEnvironment env) =>
         {
             if (string.IsNullOrWhiteSpace(request.Email) ||
                 string.IsNullOrWhiteSpace(request.Password) ||
@@ -104,17 +108,256 @@ public static class IdentityEndpoints
                 return Results.ValidationProblem(errors);
             }
 
-            return Results.Json(
-                new RegisterResponse(user.Id, user.Email!, user.DisplayName, user.CreatedAt),
-                statusCode: StatusCodes.Status201Created);
+            var confirmationToken =
+                await userManager.GenerateEmailConfirmationTokenAsync(user);
+
+            return Results.Created("/api/v1/auth/register", new
+            {
+                userId            = user.Id,
+                email             = user.Email,
+                displayName       = user.DisplayName,
+                createdAt         = user.CreatedAt,
+                confirmationToken = env.IsDevelopment() ? confirmationToken : null
+            });
         })
         .WithName("RegisterUser")
         .WithSummary("Register a new APIHub account")
-        .WithDescription("Creates a new user account. Password must be 8+ chars with upper, lower, digit, and special character.")
+        .WithDescription("Creates a new user account. Password must be 8+ chars with upper, lower, digit, and special character. In Development the response includes a confirmationToken for testing.")
         .WithTags("Auth")
-        .Produces<RegisterResponse>(StatusCodes.Status201Created)
+        .Produces(StatusCodes.Status201Created)
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/auth/refresh", async (
+            RefreshRequest request,
+            AppDbContext db,
+            UserManager<ApplicationUser> userManager,
+            TokenService tokenService,
+            RefreshTokenService refreshTokenService) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+                return Results.BadRequest(new { message = "Refresh token is required." });
+
+            var tokenHash = RefreshTokenService.HashToken(request.RefreshToken);
+            var existing = await db.RefreshTokens
+                .FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+
+            if (existing is null || existing.ExpiresAt < DateTime.UtcNow)
+                return Results.Problem(
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Invalid or expired refresh token.");
+
+            if (existing.IsRevoked)
+            {
+                // Reuse detected — revoke entire family to protect all sessions
+                await db.RefreshTokens
+                    .Where(x => x.FamilyId == existing.FamilyId && x.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTime.UtcNow));
+
+                return Results.Problem(
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Refresh token reuse detected. All sessions revoked.");
+            }
+
+            var user = await userManager.FindByIdAsync(existing.UserId);
+            if (user is null)
+                return Results.Problem(
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "User not found.");
+
+            var generated = await refreshTokenService.CreateAsync(user.Id, existing.FamilyId);
+
+            existing.RevokedAt = DateTime.UtcNow;
+            existing.ReplacedByTokenId = generated.Entity.Id;
+            await db.SaveChangesAsync();
+
+            var accessToken = await tokenService.GenerateTokenAsync(user);
+            var expirationMinutes = 15;
+
+            return Results.Ok(new LoginResponse(
+                accessToken,
+                generated.RawToken,
+                "Bearer",
+                expirationMinutes * 60));
+        })
+        .WithName("RefreshToken")
+        .WithSummary("Rotate refresh token and issue new access token")
+        .WithDescription("Exchanges a valid refresh token for a new access token and rotated refresh token. Reused tokens trigger full family revocation.")
+        .WithTags("Auth")
+        .Produces<LoginResponse>()
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/auth/logout", async (
+            RefreshRequest request,
+            AppDbContext db) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+                return Results.BadRequest(new { message = "Refresh token is required." });
+
+            var tokenHash = RefreshTokenService.HashToken(request.RefreshToken);
+            var token = await db.RefreshTokens
+                .FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+
+            // Return the same response whether the token exists or not.
+            if (token is null)
+                return Results.NoContent();
+
+            var now = DateTime.UtcNow;
+
+            await db.RefreshTokens
+                .Where(x => x.FamilyId == token.FamilyId && x.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now));
+
+            return Results.NoContent();
+        })
+        .WithName("LogoutUser")
+        .WithSummary("Revoke the current session's refresh-token family")
+        .WithDescription("Revokes all active refresh tokens in the session family identified by the supplied token. Does not require a valid access token.")
+        .WithTags("Auth")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/auth/confirm-email", async (
+            ConfirmEmailRequest request,
+            UserManager<ApplicationUser> userManager) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) ||
+                string.IsNullOrWhiteSpace(request.Token))
+            {
+                return Results.BadRequest(new
+                {
+                    message = "Email and confirmation token are required."
+                });
+            }
+
+            var user = await userManager.FindByEmailAsync(request.Email);
+
+            if (user is null)
+                return Results.BadRequest(new { message = "Invalid confirmation request." });
+
+            if (user.EmailConfirmed)
+                return Results.Ok(new { message = "Email is already confirmed." });
+
+            var result = await userManager.ConfirmEmailAsync(user, request.Token);
+
+            if (!result.Succeeded)
+                return Results.BadRequest(new { message = "Email confirmation failed." });
+
+            return Results.Ok(new { message = "Email successfully confirmed." });
+        })
+        .WithName("ConfirmEmail")
+        .WithSummary("Confirm email address")
+        .WithDescription("Verifies the email confirmation token generated during registration. Must be completed before login is allowed.")
+        .WithTags("Auth")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/auth/forgot-password", async (
+            ForgotPasswordRequest request,
+            UserManager<ApplicationUser> userManager,
+            IWebHostEnvironment environment) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email))
+                return Results.BadRequest(new { message = "Email is required." });
+
+            var user = await userManager.FindByEmailAsync(request.Email);
+
+            // Always return the same public response to prevent
+            // revealing whether an email address has an account.
+            if (user is null || !user.EmailConfirmed)
+                return Results.Ok(new
+                {
+                    message = "If the account exists, reset instructions will be sent."
+                });
+
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+
+            if (environment.IsDevelopment())
+                return Results.Ok(new
+                {
+                    message    = "Password reset instructions generated.",
+                    resetToken = token
+                });
+
+            // TODO: Send password-reset email through the email service.
+            return Results.Ok(new
+            {
+                message = "If the account exists, reset instructions will be sent."
+            });
+        })
+        .WithName("ForgotPassword")
+        .WithSummary("Request a password reset token")
+        .WithDescription("Generates a password-reset token. In Development the token is returned directly. In production a reset email will be sent instead.")
+        .WithTags("Auth")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapPost("/auth/reset-password", async (
+            ResetPasswordRequest request,
+            UserManager<ApplicationUser> userManager,
+            AppDbContext db) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) ||
+                string.IsNullOrWhiteSpace(request.Token) ||
+                string.IsNullOrWhiteSpace(request.NewPassword))
+            {
+                return Results.BadRequest(new
+                {
+                    message = "Email, token and new password are required."
+                });
+            }
+
+            var user = await userManager.FindByEmailAsync(request.Email);
+
+            if (user is null || !user.EmailConfirmed)
+                return Results.BadRequest(new { message = "Password reset failed." });
+
+            var result = await userManager.ResetPasswordAsync(
+                user, request.Token, request.NewPassword);
+
+            if (!result.Succeeded)
+            {
+                return Results.ValidationProblem(
+                    result.Errors
+                        .GroupBy(x => x.Code)
+                        .ToDictionary(
+                            x => x.Key,
+                            x => x.Select(e => e.Description).ToArray()));
+            }
+
+            await db.RefreshTokens
+                .Where(x => x.UserId == user.Id && x.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTime.UtcNow));
+
+            return Results.Ok(new { message = "Password successfully reset." });
+        })
+        .WithName("ResetPassword")
+        .WithSummary("Reset password using a reset token")
+        .WithDescription("Validates the reset token, updates the password, and revokes all active refresh token sessions.")
+        .WithTags("Auth")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status400BadRequest);
+
+        endpoints.MapGet("/auth/me", (ICurrentUserService currentUser) =>
+        {
+            if (!currentUser.IsAuthenticated)
+                return Results.Unauthorized();
+
+            return Results.Ok(new
+            {
+                userId = currentUser.UserId,
+                email  = currentUser.Email
+            });
+        })
+        .RequireAuthorization()
+        .WithName("GetCurrentUser")
+        .WithSummary("Return the authenticated user's identity")
+        .WithDescription("Returns the userId and email of the caller, extracted from the JWT. Requires a valid Bearer token.")
+        .WithTags("Auth")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status401Unauthorized);
 
         return endpoints;
     }

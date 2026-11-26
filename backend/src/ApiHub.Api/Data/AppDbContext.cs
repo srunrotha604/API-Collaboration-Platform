@@ -32,8 +32,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<Workspace>(e =>
         {
             e.HasKey(w => w.Id);
-            e.Property(w => w.Name).HasMaxLength(200).IsRequired();
+            e.Property(w => w.Name).HasMaxLength(100).IsRequired();
+            e.Property(w => w.Slug).HasMaxLength(120).IsRequired();
             e.Property(w => w.Description).HasMaxLength(1000);
+            e.Property(w => w.OwnerId).IsRequired();
+            e.Property(w => w.CreatedAt).IsRequired();
+            e.Property(w => w.UpdatedAt).IsRequired();
+
+            e.HasIndex(w => w.Slug).IsUnique();
+            e.HasIndex(w => w.OwnerId);
 
             e.HasOne(w => w.Owner)
              .WithMany()
@@ -44,7 +51,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         // ── WorkspaceMember ─────────────────────────────────────────────────
         builder.Entity<WorkspaceMember>(e =>
         {
-            e.HasKey(wm => new { wm.WorkspaceId, wm.UserId });
+            e.HasKey(wm => wm.Id);
+
+            e.Property(wm => wm.UserId).IsRequired();
+            e.Property(wm => wm.Role).HasMaxLength(20).IsRequired();
+            e.Property(wm => wm.JoinedAt).IsRequired();
+
+            e.HasIndex(wm => new { wm.WorkspaceId, wm.UserId }).IsUnique();
+            e.HasIndex(wm => wm.UserId);
 
             e.HasOne(wm => wm.Workspace)
              .WithMany(w => w.Members)

@@ -18,6 +18,8 @@ using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Identity.Endpoints;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
+using ApiHub.Api.Modules.Workspaces.Endpoints;
+using ApiHub.Api.Modules.Workspaces.Services;
 
 // Bootstrap logger — catches startup errors before full Serilog config loads
 Log.Logger = new LoggerConfiguration()
@@ -48,6 +50,7 @@ try
         .AddIdentityCore<ApplicationUser>(options =>
         {
             options.User.RequireUniqueEmail = true;
+            options.SignIn.RequireConfirmedEmail = true;
             options.Password.RequiredLength = 8;
             options.Password.RequireDigit = true;
             options.Password.RequireUppercase = true;
@@ -113,8 +116,11 @@ try
     });
 
     // ── Application services ──────────────────────────────────────────────────
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
     builder.Services.AddScoped<TokenService>();
     builder.Services.AddScoped<RefreshTokenService>();
+    builder.Services.AddScoped<WorkspaceService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -154,8 +160,6 @@ try
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
-        app.UseSwaggerUI(options =>
-            options.SwaggerEndpoint("/openapi/v1.json", "APIHub API v1"));
     }
 
     app.UseHttpsRedirection();
@@ -175,6 +179,9 @@ try
         .WithApiVersionSet(versionSet);
 
     api.MapIdentityEndpoints();
+
+    api.MapGroup("/workspaces")
+        .MapWorkspaceEndpoints();
 
     api.MapGet("/info", () => Results.Ok(new
     {
@@ -212,7 +219,7 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "Application failed to start.");
 }
@@ -237,3 +244,6 @@ static async Task WriteHealthResponse(HttpContext ctx, HealthReport report)
     });
     await ctx.Response.WriteAsync(result);
 }
+
+// Exposes Program to WebApplicationFactory<Program> in integration tests
+public partial class Program { }
