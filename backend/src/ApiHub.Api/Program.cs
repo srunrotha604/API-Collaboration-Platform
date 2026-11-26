@@ -122,6 +122,7 @@ try
     builder.Services.AddScoped<RefreshTokenService>();
     builder.Services.AddScoped<WorkspaceService>();
     builder.Services.AddScoped<WorkspaceInvitationTokenService>();
+    builder.Services.AddScoped<WorkspaceInvitationService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
