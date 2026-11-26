@@ -1,3 +1,5 @@
+using ApiHub.Api.Modules.Identity.Models;
+
 namespace ApiHub.Api.Models;
 
 public class Workspace
@@ -8,7 +10,7 @@ public class Workspace
     public string OwnerId { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public AppUser Owner { get; set; } = null!;
+    public ApplicationUser Owner { get; set; } = null!;
     public ICollection<WorkspaceMember> Members { get; set; } = [];
     public ICollection<Collection> Collections { get; set; } = [];
 }
@@ -21,7 +23,7 @@ public class WorkspaceMember
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 
     public Workspace Workspace { get; set; } = null!;
-    public AppUser User { get; set; } = null!;
+    public ApplicationUser User { get; set; } = null!;
 }
 
 public enum WorkspaceRole { Viewer, Editor, Admin }

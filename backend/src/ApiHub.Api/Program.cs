@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +13,10 @@ using System.Text.Json;
 using ApiHub.Api.Configuration;
 using ApiHub.Api.Data;
 using ApiHub.Api.HealthChecks;
+using ApiHub.Api.Infrastructure;
 using ApiHub.Api.Models;
+using ApiHub.Api.Modules.Identity.Endpoints;
+using ApiHub.Api.Modules.Identity.Models;
 
 // Bootstrap logger — catches startup errors before full Serilog config loads
 Log.Logger = new LoggerConfiguration()
@@ -39,15 +43,22 @@ try
         options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
 
     // ── Identity ─────────────────────────────────────────────────────────────
-    builder.Services.AddIdentity<AppUser, IdentityRole>(options =>
-    {
-        options.Password.RequireDigit = true;
-        options.Password.RequiredLength = 8;
-        options.Password.RequireNonAlphanumeric = false;
-        options.User.RequireUniqueEmail = true;
-    })
-    .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders();
+    builder.Services
+        .AddIdentityCore<ApplicationUser>(options =>
+        {
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 8;
+            options.Password.RequireDigit = true;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireNonAlphanumeric = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
+        .AddRoles<IdentityRole>()
+        .AddEntityFrameworkStores<AppDbContext>()
+        .AddSignInManager()
+        .AddDefaultTokenProviders();
 
     // ── JWT ───────────────────────────────────────────────────────────────────
     builder.Services.AddAuthentication(options =>
@@ -102,6 +113,22 @@ try
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
+    builder.Services.AddProblemDetails();
+
+    // ── API versioning ────────────────────────────────────────────────────────
+    builder.Services
+        .AddApiVersioning(options =>
+        {
+            options.DefaultApiVersion = new ApiVersion(1, 0);
+            options.AssumeDefaultVersionWhenUnspecified = true;
+            options.ReportApiVersions = true;
+            options.ApiVersionReader = new UrlSegmentApiVersionReader();
+        })
+        .AddApiExplorer(options =>
+        {
+            options.GroupNameFormat = "'v'VVV";
+            options.SubstituteApiVersionInUrl = true;
+        });
 
     // ── Health checks ─────────────────────────────────────────────────────────
     builder.Services.AddHealthChecks()
@@ -111,13 +138,20 @@ try
 
     var app = builder.Build();
 
-    app.UseSerilogRequestLogging(opts =>
+    // ── Middleware pipeline ───────────────────────────────────────────────────
+    app.UseExceptionHandler();                      // global error → ProblemDetails
+    app.UseMiddleware<CorrelationIdMiddleware>();    // attach/generate X-Correlation-ID
+    app.UseSerilogRequestLogging(opts =>            // log every HTTP request
     {
-        opts.MessageTemplate = "HTTP {RequestMethod} {RequestPath} → {StatusCode} ({Elapsed:0.0}ms)";
+        opts.MessageTemplate = "HTTP {RequestMethod} {RequestPath} → {StatusCode} ({Elapsed:0.0}ms) [{CorrelationId}]";
     });
 
     if (app.Environment.IsDevelopment())
+    {
         app.MapOpenApi();
+        app.UseSwaggerUI(options =>
+            options.SwaggerEndpoint("/openapi/v1.json", "APIHub API v1"));
+    }
 
     app.UseHttpsRedirection();
     app.UseCors("WebClient");
@@ -125,19 +159,51 @@ try
     app.UseAuthorization();
     app.MapControllers();
 
+    // ── Versioned minimal API group ───────────────────────────────────────────
+    var versionSet = app.NewApiVersionSet()
+        .HasApiVersion(new ApiVersion(1, 0))
+        .ReportApiVersions()
+        .Build();
+
+    var api = app
+        .MapGroup("/api/v{version:apiVersion}")
+        .WithApiVersionSet(versionSet);
+
+    api.MapIdentityEndpoints();
+
+    api.MapGet("/info", () => Results.Ok(new
+    {
+        name    = "APIHub API",
+        version = "1.0",
+        status  = "Running"
+    }))
+    .MapToApiVersion(1, 0)
+    .WithName("GetApiInfo")
+    .WithSummary("Get API information")
+    .WithDescription("Returns basic information about the running API version.")
+    .WithTags("Info");
+
     // /health/live  — is the process up? (used by Docker/K8s restart policy)
     app.MapHealthChecks("/health/live", new HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("live"),
         ResponseWriter = WriteHealthResponse
-    });
+    })
+    .WithName("LivenessCheck")
+    .WithSummary("Liveness probe")
+    .WithDescription("Confirms the API process is running. Used by Docker and reverse proxies to decide whether to restart the container.")
+    .WithTags("Health");
 
     // /health/ready — can the app serve traffic? (DB + Redis reachable)
     app.MapHealthChecks("/health/ready", new HealthCheckOptions
     {
         Predicate = check => check.Tags.Contains("ready"),
         ResponseWriter = WriteHealthResponse
-    });
+    })
+    .WithName("ReadinessCheck")
+    .WithSummary("Readiness probe")
+    .WithDescription("Checks MySQL and Redis connectivity. Returns 200 when the API is ready to serve traffic.")
+    .WithTags("Health");
 
     app.Run();
 }

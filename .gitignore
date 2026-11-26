@@ -10,15 +10,17 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
-# ASP.NET Core
-appsettings.Production.json
-appsettings.Local.json
+# ASP.NET Core — environment-specific settings with real credentials
+**/appsettings.Staging.json
+**/appsettings.Production.json
+**/appsettings.Local.json
 
 # Secrets
 **/secrets.json
 **/.env
 **/.env.local
 **/.env.*.local
+!.env.example
 
 # Node / Next.js
 node_modules/
@@ -37,6 +39,7 @@ apps/desktop/src-tauri/target/
 # Docker
 .env
 .env.local
+!.env.example
 
 # Logs
 logs/

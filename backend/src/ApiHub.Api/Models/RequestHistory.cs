@@ -1,3 +1,5 @@
+using ApiHub.Api.Modules.Identity.Models;
+
 namespace ApiHub.Api.Models;
 
 public class RequestHistory
@@ -14,5 +16,5 @@ public class RequestHistory
     public long DurationMs { get; set; }
     public DateTime ExecutedAt { get; set; } = DateTime.UtcNow;
 
-    public AppUser User { get; set; } = null!;
+    public ApplicationUser User { get; set; } = null!;
 }
