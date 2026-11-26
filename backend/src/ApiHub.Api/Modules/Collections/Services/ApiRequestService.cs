@@ -1,0 +1,557 @@
+using System.Text.Json;
+using ApiHub.Api.Data;
+using ApiHub.Api.Models;
+using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Workspaces.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace ApiHub.Api.Modules.Collections.Services;
+
+public sealed class ApiRequestService(
+    AppDbContext db,
+    WorkspaceAuthorizationService authorizationService)
+{
+    public async Task<ApiRequestResponse> CreateAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        CreateApiRequestRequest request)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections.AnyAsync(x =>
+            x.Id == collectionId &&
+            x.WorkspaceId == workspaceId);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        ValidateRequest(
+            request.Name,
+            request.Method,
+            request.Url,
+            request.BodyType);
+
+        await ValidateFolderAsync(collectionId, request.FolderId);
+
+        var now = DateTime.UtcNow;
+
+        var apiRequest = new ApiRequest
+        {
+            CollectionId = collectionId,
+            FolderId = request.FolderId,
+            Name = request.Name.Trim(),
+            Description = request.Description?.Trim(),
+            Method = request.Method.Trim().ToUpperInvariant(),
+            Url = request.Url.Trim(),
+            HeadersJson = JsonSerializer.Serialize(
+                request.Headers ?? new Dictionary<string, string>()),
+            QueryParamsJson = JsonSerializer.Serialize(
+                request.QueryParams ?? new Dictionary<string, string>()),
+            Body = request.Body,
+            BodyType = request.BodyType,
+            CreatedByUserId = userId,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        db.ApiRequests.Add(apiRequest);
+
+        await db.SaveChangesAsync();
+
+        return MapToResponse(apiRequest);
+    }
+
+    public async Task<PagedResponse<ApiRequestListResponse>> ListAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        int page,
+        int pageSize)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections.AnyAsync(x =>
+            x.Id == collectionId &&
+            x.WorkspaceId == workspaceId);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = db.ApiRequests
+            .Where(x => x.CollectionId == collectionId);
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(x => x.UpdatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ApiRequestListResponse(
+                x.Id,
+                x.CollectionId,
+                x.FolderId,
+                x.Name,
+                x.Method,
+                x.Url,
+                x.UpdatedAt))
+            .ToListAsync();
+
+        var totalPages = (int)Math.Ceiling(
+            totalCount / (double)pageSize);
+
+        return new PagedResponse<ApiRequestListResponse>(
+            items,
+            page,
+            pageSize,
+            totalCount,
+            totalPages);
+    }
+
+    public async Task<ApiRequestResponse?> GetByIdAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var apiRequest = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        return apiRequest is null
+            ? null
+            : MapToResponse(apiRequest);
+    }
+
+    public async Task<ApiRequestResponse?> UpdateAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId,
+        UpdateApiRequestRequest request)
+    {
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            userId);
+
+        if (!canManage)
+        {
+            throw new UnauthorizedAccessException(
+                "Only workspace Owners and Admins can update API requests.");
+        }
+
+        var apiRequest = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        if (apiRequest is null)
+            return null;
+
+        ValidateRequest(
+            request.Name,
+            request.Method,
+            request.Url,
+            request.BodyType);
+
+        await ValidateFolderAsync(collectionId, request.FolderId);
+
+        apiRequest.Name = request.Name.Trim();
+        apiRequest.Description = request.Description?.Trim();
+        apiRequest.Method = request.Method.Trim().ToUpperInvariant();
+        apiRequest.Url = request.Url.Trim();
+
+        apiRequest.HeadersJson = JsonSerializer.Serialize(
+            request.Headers ?? new Dictionary<string, string>());
+
+        apiRequest.QueryParamsJson = JsonSerializer.Serialize(
+            request.QueryParams ?? new Dictionary<string, string>());
+
+        apiRequest.Body = request.Body;
+        apiRequest.BodyType = request.BodyType;
+        apiRequest.FolderId = request.FolderId;
+        apiRequest.UpdatedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync();
+
+        return MapToResponse(apiRequest);
+    }
+
+    public async Task<PagedResponse<ApiRequestListResponse>> SearchAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId,
+        SearchApiRequestsRequest request)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections.AnyAsync(x =>
+            x.Id == collectionId &&
+            x.WorkspaceId == workspaceId);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        var page = Math.Max(request.Page, 1);
+        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+
+        var query = db.ApiRequests
+            .Where(x => x.CollectionId == collectionId);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+
+            query = query.Where(x =>
+                x.Name.Contains(search) ||
+                x.Url.Contains(search));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Method))
+        {
+            var method = request.Method.Trim().ToUpperInvariant();
+
+            query = query.Where(x => x.Method == method);
+        }
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(x => x.UpdatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ApiRequestListResponse(
+                x.Id,
+                x.CollectionId,
+                x.FolderId,
+                x.Name,
+                x.Method,
+                x.Url,
+                x.UpdatedAt))
+            .ToListAsync();
+
+        var totalPages = (int)Math.Ceiling(
+            totalCount / (double)pageSize);
+
+        return new PagedResponse<ApiRequestListResponse>(
+            items,
+            page,
+            pageSize,
+            totalCount,
+            totalPages);
+    }
+
+    public async Task<List<ApiRequestListResponse>> ListRootAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        string userId)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var collectionExists = await db.Collections.AnyAsync(x =>
+            x.Id == collectionId &&
+            x.WorkspaceId == workspaceId);
+
+        if (!collectionExists)
+            throw new KeyNotFoundException("Collection not found.");
+
+        return await db.ApiRequests
+            .Where(x =>
+                x.CollectionId == collectionId &&
+                x.FolderId == null)
+            .OrderByDescending(x => x.UpdatedAt)
+            .Select(x => new ApiRequestListResponse(
+                x.Id,
+                x.CollectionId,
+                x.FolderId,
+                x.Name,
+                x.Method,
+                x.Url,
+                x.UpdatedAt))
+            .ToListAsync();
+    }
+
+    public async Task<List<ApiRequestListResponse>> ListByFolderAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid folderId,
+        string userId)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var folderExists = await db.CollectionFolders.AnyAsync(x =>
+            x.Id == folderId &&
+            x.CollectionId == collectionId &&
+            db.Collections.Any(c =>
+                c.Id == collectionId &&
+                c.WorkspaceId == workspaceId));
+
+        if (!folderExists)
+            throw new KeyNotFoundException("Folder not found.");
+
+        return await db.ApiRequests
+            .Where(x =>
+                x.CollectionId == collectionId &&
+                x.FolderId == folderId)
+            .OrderByDescending(x => x.UpdatedAt)
+            .Select(x => new ApiRequestListResponse(
+                x.Id,
+                x.CollectionId,
+                x.FolderId,
+                x.Name,
+                x.Method,
+                x.Url,
+                x.UpdatedAt))
+            .ToListAsync();
+    }
+
+    public async Task<ApiRequestResponse?> DuplicateAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId)
+    {
+        var isMember = await authorizationService.CanViewAsync(
+            workspaceId,
+            userId);
+
+        if (!isMember)
+            throw new UnauthorizedAccessException();
+
+        var original = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        if (original is null)
+            return null;
+
+        var now = DateTime.UtcNow;
+
+        var duplicate = new ApiRequest
+        {
+            Id = Guid.NewGuid(),
+            CollectionId = original.CollectionId,
+            FolderId = original.FolderId,
+            Name = $"{original.Name} (Copy)",
+            Description = original.Description,
+            Method = original.Method,
+            Url = original.Url,
+            HeadersJson = original.HeadersJson,
+            QueryParamsJson = original.QueryParamsJson,
+            Body = original.Body,
+            BodyType = original.BodyType,
+            CreatedByUserId = userId,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        db.ApiRequests.Add(duplicate);
+
+        await db.SaveChangesAsync();
+
+        return MapToResponse(duplicate);
+    }
+
+    public async Task<bool> MoveAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId,
+        MoveApiRequestRequest request)
+    {
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            userId);
+
+        if (!canManage)
+        {
+            throw new UnauthorizedAccessException(
+                "Only workspace Owners and Admins can move API requests.");
+        }
+
+        var apiRequest = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        if (apiRequest is null)
+            return false;
+
+        await ValidateFolderAsync(collectionId, request.FolderId);
+
+        apiRequest.FolderId = request.FolderId;
+        apiRequest.UpdatedAt = DateTime.UtcNow;
+
+        await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(
+        Guid workspaceId,
+        Guid collectionId,
+        Guid requestId,
+        string userId)
+    {
+        var canManage = await authorizationService.CanManageMembersAsync(
+            workspaceId,
+            userId);
+
+        if (!canManage)
+        {
+            throw new UnauthorizedAccessException(
+                "Only workspace Owners and Admins can delete API requests.");
+        }
+
+        var apiRequest = await db.ApiRequests
+            .FirstOrDefaultAsync(x =>
+                x.Id == requestId &&
+                x.CollectionId == collectionId &&
+                db.Collections.Any(c =>
+                    c.Id == collectionId &&
+                    c.WorkspaceId == workspaceId));
+
+        if (apiRequest is null)
+            return false;
+
+        db.ApiRequests.Remove(apiRequest);
+
+        await db.SaveChangesAsync();
+
+        return true;
+    }
+
+    private async Task ValidateFolderAsync(
+        Guid collectionId,
+        Guid? folderId)
+    {
+        if (!folderId.HasValue)
+            return;
+
+        var folderExists = await db.CollectionFolders.AnyAsync(x =>
+            x.Id == folderId.Value &&
+            x.CollectionId == collectionId);
+
+        if (!folderExists)
+        {
+            throw new ArgumentException(
+                "Folder does not exist in this collection.");
+        }
+    }
+
+    private static void ValidateRequest(
+        string name,
+        string method,
+        string url,
+        string? bodyType)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Request name is required.");
+
+        if (name.Trim().Length > 150)
+            throw new ArgumentException("Request name cannot exceed 150 characters.");
+
+        var allowedMethods = new[]
+        {
+            "GET", "POST", "PUT", "PATCH",
+            "DELETE", "HEAD", "OPTIONS"
+        };
+
+        if (!allowedMethods.Contains(
+            method.Trim().ToUpperInvariant()))
+        {
+            throw new ArgumentException("Unsupported HTTP method.");
+        }
+
+        if (string.IsNullOrWhiteSpace(url))
+            throw new ArgumentException("Request URL is required.");
+
+        if (url.Trim().Length > 4000)
+            throw new ArgumentException("Request URL cannot exceed 4000 characters.");
+
+        var allowedBodyTypes = new[]
+        {
+            "none", "json", "raw", "form-data",
+            "x-www-form-urlencoded", "binary"
+        };
+
+        if (bodyType is not null &&
+            !allowedBodyTypes.Contains(bodyType))
+        {
+            throw new ArgumentException("Unsupported body type.");
+        }
+    }
+
+    private static ApiRequestResponse MapToResponse(
+        ApiRequest request)
+    {
+        return new ApiRequestResponse(
+            request.Id,
+            request.CollectionId,
+            request.FolderId,
+            request.Name,
+            request.Description,
+            request.Method,
+            request.Url,
+            JsonSerializer.Deserialize<Dictionary<string, string>>(
+                request.HeadersJson) ?? new(),
+            JsonSerializer.Deserialize<Dictionary<string, string>>(
+                request.QueryParamsJson) ?? new(),
+            request.Body,
+            request.BodyType,
+            request.CreatedByUserId,
+            request.CreatedAt,
+            request.UpdatedAt);
+    }
+}

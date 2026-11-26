@@ -155,9 +155,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         builder.Entity<ApiRequest>(e =>
         {
             e.HasKey(r => r.Id);
-            e.Property(r => r.Name).HasMaxLength(200).IsRequired();
+
+            e.Property(r => r.Name).HasMaxLength(150).IsRequired();
+            e.Property(r => r.Description).HasMaxLength(1000);
             e.Property(r => r.Method).HasMaxLength(10).IsRequired();
-            e.Property(r => r.Url).HasMaxLength(2000).IsRequired();
+            e.Property(r => r.Url).HasMaxLength(4000).IsRequired();
+            e.Property(r => r.HeadersJson).HasColumnType("longtext").IsRequired();
+            e.Property(r => r.QueryParamsJson).HasColumnType("longtext").IsRequired();
+            e.Property(r => r.Body).HasColumnType("longtext");
+            e.Property(r => r.BodyType).HasMaxLength(50);
+            e.Property(r => r.CreatedByUserId).IsRequired();
+            e.Property(r => r.CreatedAt).IsRequired();
+            e.Property(r => r.UpdatedAt).IsRequired();
+
+            e.HasIndex(r => r.CollectionId);
+            e.HasIndex(r => r.FolderId);
+            e.HasIndex(r => r.CreatedByUserId);
 
             e.HasOne(r => r.Collection)
              .WithMany(c => c.Requests)
@@ -168,6 +181,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany(f => f.Requests)
              .HasForeignKey(r => r.FolderId)
              .OnDelete(DeleteBehavior.SetNull);
+
+            e.HasOne<ApplicationUser>()
+             .WithMany()
+             .HasForeignKey(r => r.CreatedByUserId)
+             .OnDelete(DeleteBehavior.Restrict);
         });
 
         // ── ApiEnvironment ──────────────────────────────────────────────────

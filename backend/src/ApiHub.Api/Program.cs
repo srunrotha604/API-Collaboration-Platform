@@ -128,6 +128,8 @@ try
     builder.Services.AddScoped<WorkspaceAuthorizationService>();
     builder.Services.AddScoped<WorkspaceInvitationService>();
     builder.Services.AddScoped<CollectionService>();
+    builder.Services.AddScoped<CollectionFolderService>();
+    builder.Services.AddScoped<ApiRequestService>();
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();
@@ -192,6 +194,16 @@ try
 
     api.MapGroup("/workspaces/{workspaceId:guid}/collections")
         .MapCollectionEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/folders")
+        .MapCollectionFolderEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+        "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
+        .MapApiRequestEndpoints()
         .RequireAuthorization();
 
     api.MapPost("/workspace-invitations/accept", async (
