@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -22,6 +23,8 @@ using ApiHub.Api.Modules.Collections.Endpoints;
 using ApiHub.Api.Modules.Collections.Services;
 using ApiHub.Api.Modules.Workspaces.Endpoints;
 using ApiHub.Api.Modules.Workspaces.Models;
+using ApiHub.Api.Modules.Environments.Endpoints;
+using ApiHub.Api.Modules.Environments.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using ApiHub.Api.Modules.Realtime.Hubs;
 using ApiHub.Api.Modules.Realtime.Services;
@@ -148,6 +151,19 @@ try
     builder.Services.AddSingleton<WorkspaceActivityService>();
     builder.Services.AddScoped<WorkspaceEventPublisher>();
     builder.Services.AddScoped<WorkspaceNotificationService>();
+    builder.Services.AddScoped<EnvironmentService>();
+    builder.Services.AddScoped<EnvironmentVariableService>();
+    builder.Services.AddScoped<EnvironmentSecretService>();
+    builder.Services.AddScoped<ActiveEnvironmentService>();
+    builder.Services.AddScoped<VariableResolutionService>();
+    builder.Services.AddScoped<RequestComponentResolver>();
+    builder.Services.AddScoped<EnvironmentResolutionContextFactory>();
+    builder.Services.AddSingleton<EnvironmentVariableExtractor>();
+    builder.Services.AddSingleton<EnvironmentVariableReferenceScanner>();
+    builder.Services.AddScoped<EnvironmentDiagnosticsService>();
+    builder.Services.AddScoped<EnvironmentImportExportService>();
+    builder.Services.AddScoped<EnvironmentVariableUsageService>();
+    builder.Services.AddScoped<UnresolvedVariableService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
     builder.Services.AddControllers();
@@ -174,6 +190,16 @@ try
         .AddCheck<LivenessHealthCheck>("api",    tags: ["live"])
         .AddCheck<DatabaseHealthCheck>("mysql",  tags: ["ready"])
         .AddCheck<RedisHealthCheck>("redis",     tags: ["ready"]);
+
+    var keysPath = builder.Configuration["DataProtection:KeysPath"]
+        ?? Path.Combine(builder.Environment.ContentRootPath, ".keys");
+
+    Directory.CreateDirectory(keysPath);
+
+    builder.Services
+        .AddDataProtection()
+        .SetApplicationName("ApiHub")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
     var app = builder.Build();
 
@@ -271,6 +297,30 @@ try
     api.MapGroup("/workspaces/{workspaceId:guid}/notifications")
         .MapWorkspaceNotificationEndpoints()
         .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/environments")
+        .MapEnvironmentEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup(
+            "/workspaces/{workspaceId:guid}/environments/{environmentId:guid}/variables")
+        .MapEnvironmentVariableEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/active-environment")
+        .MapActiveEnvironmentEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/environments/diagnostics")
+        .MapEnvironmentDiagnosticsEndpoints()
+        .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/environments")
+        .MapEnvironmentImportExportEndpoints()
+        .RequireAuthorization();
+
+    api.MapEnvironmentVariableUsageEndpoints();
+    api.MapUnresolvedVariableEndpoints();
 
     api.MapPost("/workspace-invitations/accept", async (
         AcceptWorkspaceInvitationRequest request,

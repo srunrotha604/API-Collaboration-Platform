@@ -51,10 +51,12 @@ services:
       Jwt__Audience: "apihub-clients"
       AllowedOrigins__0: "http://localhost:3000"
       FileStorage__RootPath: /app/data/request-files
+      DataProtection__KeysPath: /app/data-protection-keys
     ports:
       - "5001:8080"
     volumes:
       - apihub_request_files:/app/data/request-files
+      - apihub_dataprotection:/app/data-protection-keys
     depends_on:
       mysql:
         condition: service_healthy
@@ -65,3 +67,4 @@ volumes:
   mysql_data:
   redis_data:
   apihub_request_files:
+  apihub_dataprotection:

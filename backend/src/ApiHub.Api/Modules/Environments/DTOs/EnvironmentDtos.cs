@@ -24,3 +24,7 @@ public sealed record EnvironmentListResponse(
     IReadOnlyList<EnvironmentResponse> Environments,
     Guid? ActiveEnvironmentId
 );
+
+public sealed record SetActiveEnvironmentRequest(
+    Guid EnvironmentId
+);

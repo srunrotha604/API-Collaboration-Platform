@@ -572,7 +572,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             entity.HasIndex(x => x.UpdatedAt);
 
             entity.HasOne<ApiHub.Api.Modules.Environments.Models.Environment>()
-                .WithMany()
+                .WithMany(x => x.Variables)
                 .HasForeignKey(x => x.EnvironmentId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

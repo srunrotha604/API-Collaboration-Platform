@@ -15,4 +15,7 @@ public class Environment
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public ICollection<EnvironmentVariable> Variables { get; set; }
+        = new List<EnvironmentVariable>();
 }

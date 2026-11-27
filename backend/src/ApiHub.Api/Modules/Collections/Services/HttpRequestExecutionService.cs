@@ -6,6 +6,7 @@ using System.Text.Json;
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Environments.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,10 @@ public sealed class HttpRequestExecutionService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
     IOutboundRequestPolicy outboundRequestPolicy,
-    ApiRequestFileReader fileReader)
+    ApiRequestFileReader fileReader,
+    ActiveEnvironmentService activeEnvironmentService,
+    EnvironmentResolutionContextFactory environmentContextFactory,
+    RequestComponentResolver componentResolver)
 {
     private const int MaxResponseBodyBytes = 5 * 1024 * 1024;
     private const int MaxRequestBodyBytes = 5 * 1024 * 1024;
@@ -82,16 +86,45 @@ public sealed class HttpRequestExecutionService(
 
         var method = ValidateRequestMethod(request.Method);
 
-        var uri = ValidateRequestUrl(request.Url);
+        var environmentId = await activeEnvironmentService.GetActiveEnvironmentAsync(
+            workspaceId,
+            cancellationToken);
 
-        uri = BuildRequestUri(uri, request.QueryParamsJson);
+        var environmentContext = await environmentContextFactory.CreateAsync(
+            environmentId,
+            cancellationToken);
 
-        ValidateRequestHeaders(request.HeadersJson);
+        if (!environmentId.HasValue && HasPlaceholders(
+                request.Url,
+                request.HeadersJson,
+                request.QueryParamsJson,
+                request.Body,
+                request.FormDataJson))
+        {
+            throw new ArgumentException(
+                "This request contains variable placeholders but no environment is selected.");
+        }
 
-        ValidateRequestBody(
-            request.Body,
-            request.BodyType,
-            method);
+        var resolvedUrl = componentResolver.ResolveText(environmentContext, request.Url)!;
+
+        // Validate the resolved URL — never validate the template then send the resolved form.
+        var uri = ValidateRequestUrl(resolvedUrl);
+
+        var resolvedQueryParamsJson = ResolveJsonDictionaryValues(
+            environmentContext,
+            request.QueryParamsJson);
+
+        uri = BuildRequestUri(uri, resolvedQueryParamsJson);
+
+        var resolvedHeadersJson = ResolveJsonDictionaryValues(
+            environmentContext,
+            request.HeadersJson);
+
+        ValidateRequestHeaders(resolvedHeadersJson);
+
+        var resolvedBody = componentResolver.ResolveText(environmentContext, request.Body);
+
+        ValidateRequestBody(resolvedBody, request.BodyType, method);
 
         var executionId = Guid.NewGuid();
         var startedAt = DateTime.UtcNow;
@@ -123,6 +156,9 @@ public sealed class HttpRequestExecutionService(
                         request.FormDataJson)
                     ?? new List<ApiRequestFormDataItem>();
 
+                if (environmentContext is not null)
+                    formData = ResolveFormDataItems(environmentContext, formData);
+
                 message.Content = await CreateMultipartContentAsync(
                     formData,
                     request.Id,
@@ -140,11 +176,11 @@ public sealed class HttpRequestExecutionService(
             else
             {
                 message.Content = CreateContent(
-                    request.Body,
+                    resolvedBody,
                     request.BodyType);
             }
 
-            AddRequestHeaders(message, request.HeadersJson);
+            AddRequestHeaders(message, resolvedHeadersJson);
 
             var handler = new SocketsHttpHandler
             {
@@ -209,7 +245,7 @@ public sealed class HttpRequestExecutionService(
                 responseBodyTruncated,
                 responseSizeBytes);
 
-            await SaveHistoryAsync(result, userId, cancellationToken);
+            await SaveHistoryAsync(result, request.Url, userId, cancellationToken);
 
             return result;
         }
@@ -226,7 +262,7 @@ public sealed class HttpRequestExecutionService(
                 "REQUEST_TIMEOUT",
                 "The HTTP request timed out.");
 
-            await SaveHistoryAsync(result, userId, CancellationToken.None);
+            await SaveHistoryAsync(result, request.Url, userId, CancellationToken.None);
 
             return result;
         }
@@ -242,7 +278,7 @@ public sealed class HttpRequestExecutionService(
                 "REQUEST_CANCELLED",
                 "The HTTP request was cancelled.");
 
-            await SaveHistoryAsync(result, userId, CancellationToken.None);
+            await SaveHistoryAsync(result, request.Url, userId, CancellationToken.None);
 
             return result;
         }
@@ -258,7 +294,7 @@ public sealed class HttpRequestExecutionService(
                 "SSRF_BLOCKED",
                 ex.Message);
 
-            await SaveHistoryAsync(result, userId, CancellationToken.None);
+            await SaveHistoryAsync(result, request.Url, userId, CancellationToken.None);
 
             return result;
         }
@@ -274,7 +310,7 @@ public sealed class HttpRequestExecutionService(
                 "CONNECTION_FAILED",
                 "Unable to connect to the destination server.");
 
-            await SaveHistoryAsync(result, userId, CancellationToken.None);
+            await SaveHistoryAsync(result, request.Url, userId, CancellationToken.None);
 
             return result;
         }
@@ -293,7 +329,7 @@ public sealed class HttpRequestExecutionService(
                 "EXECUTION_FAILED",
                 "An unexpected error occurred while executing the request.");
 
-            await SaveHistoryAsync(result, userId, CancellationToken.None);
+            await SaveHistoryAsync(result, request.Url, userId, CancellationToken.None);
 
             return result;
         }
@@ -461,6 +497,7 @@ public sealed class HttpRequestExecutionService(
 
     private async Task SaveHistoryAsync(
         RequestExecutionResult result,
+        string originalUrl,
         string userId,
         CancellationToken cancellationToken)
     {
@@ -477,7 +514,7 @@ public sealed class HttpRequestExecutionService(
             ApiRequestId = result.ApiRequestId,
             UserId = userId,
             Method = result.Method,
-            Url = result.Url,
+            Url = originalUrl,
             StatusCode = result.StatusCode,
             DurationMs = result.DurationMs,
             IsSuccessful = result.IsSuccessful,
@@ -718,6 +755,58 @@ public sealed class HttpRequestExecutionService(
             $"{errorCode}: {message}",
             startedAt,
             DateTime.UtcNow);
+    }
+
+    private static bool HasPlaceholders(params string?[] inputs)
+        => inputs.Any(x => !string.IsNullOrEmpty(x) && x.Contains("{{"));
+
+    private string ResolveJsonDictionaryValues(
+        EnvironmentResolutionContext? context,
+        string json)
+    {
+        Dictionary<string, string> dict;
+
+        try
+        {
+            dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json)
+                ?? new Dictionary<string, string>();
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+
+        if (dict.Count == 0 || !dict.Values.Any(v => v.Contains("{{")))
+            return json;
+
+        var resolved = componentResolver.ResolveDictionary(context, dict);
+
+        return JsonSerializer.Serialize(resolved);
+    }
+
+    private List<ApiRequestFormDataItem> ResolveFormDataItems(
+        EnvironmentResolutionContext context,
+        List<ApiRequestFormDataItem> items)
+    {
+        var resolved = new List<ApiRequestFormDataItem>(items.Count);
+
+        foreach (var item in items)
+        {
+            if (item.Type.Equals("text", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrEmpty(item.Value))
+            {
+                resolved.Add(item with
+                {
+                    Value = componentResolver.ResolveText(context, item.Value)
+                });
+            }
+            else
+            {
+                resolved.Add(item);
+            }
+        }
+
+        return resolved;
     }
 
     private static string ValidateRequestMethod(string method)

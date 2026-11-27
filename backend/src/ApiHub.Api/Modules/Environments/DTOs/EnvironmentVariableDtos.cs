@@ -22,3 +22,18 @@ public sealed record EnvironmentVariableResponse(
     DateTime CreatedAt,
     DateTime UpdatedAt
 );
+
+public sealed record EnvironmentVariableQuery(
+    string? Search = null,
+    bool? IsSecret = null,
+    int Page = 1,
+    int PageSize = 50
+);
+
+public sealed record EnvironmentVariablePagedResponse(
+    IReadOnlyList<EnvironmentVariableResponse> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages
+);

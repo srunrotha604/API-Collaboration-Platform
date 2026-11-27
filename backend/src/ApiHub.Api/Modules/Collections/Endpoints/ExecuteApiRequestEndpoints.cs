@@ -1,4 +1,5 @@
 using ApiHub.Api.Modules.Collections.Services;
+using ApiHub.Api.Modules.Environments.Exceptions;
 using ApiHub.Api.Modules.Identity.Services;
 
 namespace ApiHub.Api.Modules.Collections.Endpoints;
@@ -39,6 +40,17 @@ public static class ExecuteApiRequestEndpoints
                 return Results.NotFound(new
                 {
                     message = ex.Message
+                });
+            }
+            catch (EnvironmentResolutionException ex)
+            {
+                return Results.BadRequest(new
+                {
+                    error = new
+                    {
+                        code = ex.ErrorCode,
+                        message = ex.Message
+                    }
                 });
             }
             catch (ArgumentException ex)
