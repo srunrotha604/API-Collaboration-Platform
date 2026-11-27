@@ -1,9 +1,10 @@
-import { ApiClient, createApiConfig } from "@apihub/api-client";
+import { createApiClient } from "@apihub/api-client";
 
-const config = createApiConfig(
+export const api = createApiClient(
   import.meta.env.VITE_API_URL ?? "http://localhost:8080"
 );
 
-export const api = new ApiClient({
-  baseUrl: config.baseUrl,
-});
+export const publicApi = api.publicClient;
+export const authenticatedApi = api.authenticatedClient;
+export const authSession = api.authSession;
+export const tokenManager = api.tokenManager;

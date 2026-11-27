@@ -23,15 +23,11 @@ export class AuthSession {
   }
 
   async getCurrentUser(): Promise<CurrentUser | null> {
-    if (!this.tokenManager.isAuthenticated) {
-      return null;
-    }
+    if (!this.tokenManager.isAuthenticated) return null;
 
     try {
       const user = await this.authService.getCurrentUser();
-
       this.currentUser = user;
-
       return user;
     } catch {
       this.clearSession();
@@ -40,8 +36,7 @@ export class AuthSession {
   }
 
   async logout(): Promise<void> {
-    this.tokenManager.clear();
-    this.currentUser = null;
+    this.clearSession();
   }
 
   clearSession(): void {

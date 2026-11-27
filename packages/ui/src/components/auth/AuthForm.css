@@ -1,0 +1,30 @@
+.apihub-auth {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.apihub-auth__form {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.apihub-auth__form h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.apihub-auth__form p {
+  color: #777;
+}
+
+.apihub-auth__form input {
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font: inherit;
+}
