@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import { Button } from "@apihub/ui";
 
 export default function Home() {
   return (
@@ -37,6 +40,11 @@ export default function Home() {
             </a>{" "}
             center.
           </p>
+        </div>
+        <div className="flex flex-col gap-4">
+          <Button onClick={() => alert("APIHub is working!")}>
+            Send Request
+          </Button>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
           <a

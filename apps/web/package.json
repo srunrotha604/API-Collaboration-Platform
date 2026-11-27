@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "@apihub/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,6 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@apihub/api-client": "^1.0.0",
+    "@apihub/types": "^1.0.0",
+    "@apihub/ui": "^1.0.0",
     "@microsoft/signalr": "^11.0.0",
     "next": "16.4.6",
     "react": "19.3.0",
