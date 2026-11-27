@@ -207,6 +207,41 @@ public static class EnvironmentVariableEndpoints
             }
         });
 
+        // Rename impact preview (read-only, no DB changes)
+        group.MapGet("/{variableId:guid}/rename-preview",
+            async (
+                Guid workspaceId,
+                Guid environmentId,
+                Guid variableId,
+                string newKey,
+                EnvironmentVariableService service,
+                CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    var result = await service.PreviewRenameAsync(
+                        workspaceId,
+                        environmentId,
+                        variableId,
+                        newKey,
+                        cancellationToken);
+
+                    return Results.Ok(result);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Results.Forbid();
+                }
+                catch (KeyNotFoundException ex)
+                {
+                    return Results.NotFound(new { message = ex.Message });
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { message = ex.Message });
+                }
+            });
+
         // Rename variable (impact scan)
         group.MapPatch("/{variableId:guid}/rename",
             async (

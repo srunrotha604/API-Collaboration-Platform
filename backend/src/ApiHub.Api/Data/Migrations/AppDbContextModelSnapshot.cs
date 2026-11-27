@@ -298,6 +298,9 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<bool>("ResponseBodyTruncated")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("EnvironmentAuditJson")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("ResponseHeaders")
                         .HasColumnType("longtext");
 

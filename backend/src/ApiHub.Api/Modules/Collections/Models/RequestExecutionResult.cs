@@ -1,3 +1,5 @@
+using ApiHub.Api.Modules.Environments.DTOs;
+
 namespace ApiHub.Api.Modules.Collections.Models;
 
 public sealed record RequestExecutionResult(
@@ -16,5 +18,6 @@ public sealed record RequestExecutionResult(
     DateTime StartedAt,
     DateTime CompletedAt,
     bool ResponseBodyTruncated = false,
-    long? ResponseSizeBytes = null
+    long? ResponseSizeBytes = null,
+    EnvironmentResolutionAuditDto? EnvironmentAudit = null
 );

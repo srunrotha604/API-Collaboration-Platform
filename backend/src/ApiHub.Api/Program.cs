@@ -153,6 +153,7 @@ try
     builder.Services.AddScoped<WorkspaceNotificationService>();
     builder.Services.AddScoped<EnvironmentService>();
     builder.Services.AddScoped<EnvironmentVariableService>();
+    builder.Services.AddScoped<EnvironmentChangeLogService>();
     builder.Services.AddScoped<EnvironmentSecretService>();
     builder.Services.AddScoped<ActiveEnvironmentService>();
     builder.Services.AddScoped<VariableResolutionService>();
@@ -164,6 +165,10 @@ try
     builder.Services.AddScoped<EnvironmentImportExportService>();
     builder.Services.AddScoped<EnvironmentVariableUsageService>();
     builder.Services.AddScoped<UnresolvedVariableService>();
+    builder.Services.AddScoped<EnvironmentDependencyService>();
+    builder.Services.AddScoped<EnvironmentDependencyValidator>();
+    builder.Services.AddScoped<EnvironmentResolutionPreviewService>();
+    builder.Services.AddScoped<EnvironmentExecutionValidationService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
     builder.Services.AddControllers();
@@ -321,6 +326,8 @@ try
 
     api.MapEnvironmentVariableUsageEndpoints();
     api.MapUnresolvedVariableEndpoints();
+    api.MapEnvironmentDependencyEndpoints();
+    api.MapEnvironmentResolutionPreviewEndpoints();
 
     api.MapPost("/workspace-invitations/accept", async (
         AcceptWorkspaceInvitationRequest request,

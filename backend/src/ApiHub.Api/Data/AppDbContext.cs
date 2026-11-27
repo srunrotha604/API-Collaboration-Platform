@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Environments.Configurations;
 using ApiHub.Api.Modules.Environments.Models;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
@@ -42,6 +43,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 
     public DbSet<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable> WorkspaceEnvironmentVariables
         => Set<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable>();
+
+    public DbSet<EnvironmentChangeLog> EnvironmentChangeLogs =>
+        Set<EnvironmentChangeLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -286,6 +290,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(h => h.ContentType).HasMaxLength(255);
             e.Property(h => h.ResponseSizeBytes);
             e.Property(h => h.ResponseBodyTruncated).IsRequired();
+            e.Property(h => h.EnvironmentAuditJson).HasColumnType("longtext").IsRequired(false);
 
             e.HasIndex(h => new { h.ApiRequestId, h.StartedAt });
             e.HasIndex(h => new { h.UserId, h.StartedAt });
@@ -543,6 +548,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+        // ── EnvironmentChangeLog ─────────────────────────────────────────────
+        builder.ApplyConfiguration(new EnvironmentChangeLogConfiguration());
 
         // ── EnvironmentVariable (module) ─────────────────────────────────────
         builder.Entity<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable>(entity =>

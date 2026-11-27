@@ -14,7 +14,8 @@ public sealed class EnvironmentVariableService(
     WorkspaceAuthorizationService authorizationService,
     ICurrentUserService currentUserService,
     IDataProtectionProvider dataProtectionProvider,
-    EnvironmentVariableReferenceScanner referenceScanner)
+    EnvironmentDependencyValidator dependencyValidator,
+    EnvironmentChangeLogService changeLogService)
 {
     private readonly IDataProtector _protector =
         dataProtectionProvider.CreateProtector(
@@ -75,6 +76,13 @@ public sealed class EnvironmentVariableService(
             throw new InvalidOperationException(
                 "A variable with this key already exists.");
 
+        var existingForValidation = await dbContext.WorkspaceEnvironmentVariables
+            .AsNoTracking()
+            .Where(x => x.EnvironmentId == environmentId)
+            .ToListAsync(cancellationToken);
+
+        dependencyValidator.Validate(existingForValidation, key, request.Value);
+
         var variable = new EnvironmentVariable
         {
             EnvironmentId = environmentId,
@@ -84,6 +92,7 @@ public sealed class EnvironmentVariableService(
         };
 
         dbContext.WorkspaceEnvironmentVariables.Add(variable);
+        changeLogService.Queue(environmentId, userId, "VariableCreated", variable.Key);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -130,10 +139,19 @@ public sealed class EnvironmentVariableService(
             throw new InvalidOperationException(
                 "A variable with this key already exists.");
 
+        var existingForValidation = await dbContext.WorkspaceEnvironmentVariables
+            .AsNoTracking()
+            .Where(x => x.EnvironmentId == environmentId)
+            .ToListAsync(cancellationToken);
+
+        dependencyValidator.Validate(existingForValidation, key, request.Value, variable.Id);
+
         variable.Key = key;
         variable.Value = ProtectValue(request.Value, request.IsSecret);
         variable.IsSecret = request.IsSecret;
         variable.UpdatedAt = DateTime.UtcNow;
+
+        changeLogService.Queue(environmentId, userId, "VariableUpdated", variable.Key);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -167,7 +185,9 @@ public sealed class EnvironmentVariableService(
         if (variable is null)
             return false;
 
+        var deletedKey = variable.Key;
         dbContext.WorkspaceEnvironmentVariables.Remove(variable);
+        changeLogService.Queue(environmentId, userId, "VariableDeleted", deletedKey);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -261,6 +281,13 @@ public sealed class EnvironmentVariableService(
             .Where(x => x.EnvironmentId == environmentId)
             .ToListAsync(cancellationToken);
 
+        // Build the complete proposed plaintext state and validate for cycles
+        // before persisting anything.
+        var proposedPlaintext = normalizedVariables.Values
+            .ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+
+        dependencyValidator.ValidateBulk(existingVariables, proposedPlaintext);
+
         var existingByKey = existingVariables.ToDictionary(
             x => x.Key,
             StringComparer.OrdinalIgnoreCase);
@@ -278,6 +305,7 @@ public sealed class EnvironmentVariableService(
                 existing.IsSecret = item.IsSecret;
                 existing.UpdatedAt = DateTime.UtcNow;
                 updatedCount++;
+                changeLogService.Queue(environmentId, userId, "VariableUpdated", item.Key);
             }
             else
             {
@@ -289,6 +317,7 @@ public sealed class EnvironmentVariableService(
                     IsSecret = item.IsSecret
                 });
                 createdCount++;
+                changeLogService.Queue(environmentId, userId, "VariableCreated", item.Key);
             }
         }
 
@@ -342,49 +371,30 @@ public sealed class EnvironmentVariableService(
 
         if (!string.Equals(oldKey, newKey, StringComparison.Ordinal))
         {
-            var requests = await dbContext.ApiRequests
+            var affectedIds = await FindAffectedRequestIdsAsync(
+                workspaceId, oldKey, cancellationToken);
+
+            var requestNames = await dbContext.ApiRequests
                 .AsNoTracking()
-                .Where(x => x.Collection.WorkspaceId == workspaceId)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.Name,
-                    x.Url,
-                    x.HeadersJson,
-                    x.QueryParamsJson,
-                    x.Body,
-                    x.FormDataJson
-                })
-                .ToListAsync(cancellationToken);
+                .Where(x => affectedIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Name })
+                .ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
 
-            foreach (var apiRequest in requests)
+            foreach (var id in affectedIds)
             {
-                var components = new[]
-                {
-                    ("URL", apiRequest.Url),
-                    ("Headers", apiRequest.HeadersJson),
-                    ("QueryParams", apiRequest.QueryParamsJson),
-                    ("Body", apiRequest.Body),
-                    ("FormData", apiRequest.FormDataJson)
-                };
-
-                foreach (var (component, value) in components)
-                {
-                    if (referenceScanner.ContainsReference(value, oldKey))
-                    {
-                        references.Add(new EnvironmentVariableReference(
-                            apiRequest.Id,
-                            apiRequest.Name,
-                            component,
-                            oldKey
-                        ));
-                    }
-                }
+                references.Add(new EnvironmentVariableReference(
+                    id,
+                    requestNames.GetValueOrDefault(id, string.Empty),
+                    "Request",
+                    oldKey
+                ));
             }
         }
 
         variable.Key = newKey;
         variable.UpdatedAt = DateTime.UtcNow;
+
+        changeLogService.Queue(environmentId, userId, "VariableRenamed", newKey);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -394,6 +404,53 @@ public sealed class EnvironmentVariableService(
             newKey,
             references.Select(x => x.RequestId).Distinct().Count(),
             references
+        );
+    }
+
+    public async Task<EnvironmentVariableRenamePreviewResponse> PreviewRenameAsync(
+        Guid workspaceId,
+        Guid environmentId,
+        Guid variableId,
+        string newKey,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = currentUserService.UserId
+            ?? throw new UnauthorizedAccessException();
+
+        if (!await authorizationService.CanManageMembersAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException();
+
+        var normalizedKey = NormalizeKey(newKey);
+
+        await EnsureEnvironmentExistsAsync(workspaceId, environmentId, cancellationToken);
+
+        var variable = await dbContext.WorkspaceEnvironmentVariables
+            .FirstOrDefaultAsync(
+                x => x.Id == variableId &&
+                     x.EnvironmentId == environmentId,
+                cancellationToken
+            ) ?? throw new KeyNotFoundException("Environment variable not found.");
+
+        var duplicateExists = await dbContext.WorkspaceEnvironmentVariables
+            .AnyAsync(
+                x => x.EnvironmentId == environmentId &&
+                     x.Id != variableId &&
+                     x.Key == normalizedKey,
+                cancellationToken
+            );
+
+        var affectedRequestIds = await FindAffectedRequestIdsAsync(
+            workspaceId, variable.Key, cancellationToken);
+
+        return new EnvironmentVariableRenamePreviewResponse(
+            environmentId,
+            variableId,
+            variable.Key,
+            normalizedKey,
+            affectedRequestIds.Count,
+            affectedRequestIds,
+            !duplicateExists &&
+            !string.Equals(variable.Key, normalizedKey, StringComparison.Ordinal)
         );
     }
 
@@ -419,13 +476,69 @@ public sealed class EnvironmentVariableService(
 
         var variableIds = request.VariableIds.Distinct().ToArray();
 
+        var keysToDelete = await dbContext.WorkspaceEnvironmentVariables
+            .Where(x =>
+                x.EnvironmentId == environmentId &&
+                variableIds.Contains(x.Id))
+            .Select(x => x.Key)
+            .ToListAsync(cancellationToken);
+
         var deletedCount = await dbContext.WorkspaceEnvironmentVariables
             .Where(x =>
                 x.EnvironmentId == environmentId &&
                 variableIds.Contains(x.Id))
             .ExecuteDeleteAsync(cancellationToken);
 
+        foreach (var key in keysToDelete)
+            changeLogService.Queue(environmentId, userId, "VariableDeleted", key);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         return new BulkDeleteEnvironmentVariablesResponse(deletedCount);
+    }
+
+    private async Task<List<Guid>> FindAffectedRequestIdsAsync(
+        Guid workspaceId,
+        string key,
+        CancellationToken cancellationToken)
+    {
+        var requests = await dbContext.ApiRequests
+            .AsNoTracking()
+            .Where(x => x.Collection.WorkspaceId == workspaceId)
+            .Select(x => new
+            {
+                x.Id,
+                x.Url,
+                x.HeadersJson,
+                x.QueryParamsJson,
+                x.Body,
+                x.FormDataJson
+            })
+            .ToListAsync(cancellationToken);
+
+        var pattern = new Regex(
+            @"\{\{" + Regex.Escape(key) + @"\}\}",
+            RegexOptions.Compiled
+        );
+
+        return requests
+            .Where(request =>
+            {
+                var components = new[]
+                {
+                    request.Url,
+                    request.HeadersJson,
+                    request.QueryParamsJson,
+                    request.Body,
+                    request.FormDataJson
+                };
+
+                return components.Any(component =>
+                    !string.IsNullOrEmpty(component) &&
+                    pattern.IsMatch(component));
+            })
+            .Select(x => x.Id)
+            .ToList();
     }
 
     private async Task EnsureEnvironmentExistsAsync(

@@ -13,7 +13,8 @@ namespace ApiHub.Api.Modules.Environments.Services;
 public sealed class EnvironmentService(
     AppDbContext dbContext,
     WorkspaceAuthorizationService authorizationService,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    EnvironmentChangeLogService changeLogService)
 {
     public async Task<EnvironmentResponse> CreateAsync(
         Guid workspaceId,
@@ -56,6 +57,7 @@ public sealed class EnvironmentService(
         };
 
         dbContext.WorkspaceEnvironments.Add(environment);
+        changeLogService.Queue(environment.Id, userId, "EnvironmentCreated");
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -167,6 +169,8 @@ public sealed class EnvironmentService(
         environment.Description = request.Description?.Trim();
         environment.UpdatedAt = DateTime.UtcNow;
 
+        changeLogService.Queue(environmentId, userId, "EnvironmentUpdated");
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return MapToResponse(environment);
@@ -208,6 +212,7 @@ public sealed class EnvironmentService(
                 cancellationToken);
 
         dbContext.WorkspaceEnvironments.Remove(environment);
+        changeLogService.Queue(environmentId, userId, "EnvironmentDeleted");
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -263,6 +268,7 @@ public sealed class EnvironmentService(
         };
 
         dbContext.WorkspaceEnvironments.Add(duplicate);
+        changeLogService.Queue(duplicate.Id, userId, "EnvironmentDuplicated");
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

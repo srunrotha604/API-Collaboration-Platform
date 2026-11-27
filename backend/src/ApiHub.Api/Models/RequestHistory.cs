@@ -44,5 +44,7 @@ public class RequestHistory
 
     public bool ResponseBodyTruncated { get; set; }
 
+    public string? EnvironmentAuditJson { get; set; }
+
     public ApplicationUser User { get; set; } = null!;
 }

@@ -6,6 +6,7 @@ using System.Text.Json;
 using ApiHub.Api.Data;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Collections.Models;
+using ApiHub.Api.Modules.Environments.Exceptions;
 using ApiHub.Api.Modules.Environments.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
@@ -103,6 +104,25 @@ public sealed class HttpRequestExecutionService(
         {
             throw new ArgumentException(
                 "This request contains variable placeholders but no environment is selected.");
+        }
+
+        if (environmentContext is not null)
+        {
+            var validationInputs = new[]
+            {
+                request.Url,
+                request.HeadersJson,
+                request.QueryParamsJson,
+                request.Body ?? string.Empty,
+                request.FormDataJson
+            };
+
+            var validation = environmentContext.ValidateForExecution(validationInputs);
+
+            if (!validation.IsValid)
+                throw new EnvironmentResolutionException(
+                    "ENVIRONMENT_EXECUTION_VALIDATION_FAILED",
+                    "Environment variable validation failed before execution.");
         }
 
         var resolvedUrl = componentResolver.ResolveText(environmentContext, request.Url)!;
@@ -227,6 +247,10 @@ public sealed class HttpRequestExecutionService(
                     x => x.SelectMany(v => v.Value).ToArray(),
                     StringComparer.OrdinalIgnoreCase);
 
+            var resolutionAudit = environmentContext is not null && environmentId.HasValue
+                ? environmentContext.GetAuditMetadata(environmentId.Value)
+                : null;
+
             var result = new RequestExecutionResult(
                 executionId,
                 request.Id,
@@ -243,7 +267,8 @@ public sealed class HttpRequestExecutionService(
                 startedAt,
                 completedAt,
                 responseBodyTruncated,
-                responseSizeBytes);
+                responseSizeBytes,
+                resolutionAudit);
 
             await SaveHistoryAsync(result, request.Url, userId, cancellationToken);
 
@@ -525,7 +550,10 @@ public sealed class HttpRequestExecutionService(
             ResponseHeadersJson = JsonSerializer.Serialize(safeHeaders),
             ContentType = result.ContentType,
             ResponseSizeBytes = result.ResponseSizeBytes,
-            ResponseBodyTruncated = result.ResponseBodyTruncated
+            ResponseBodyTruncated = result.ResponseBodyTruncated,
+            EnvironmentAuditJson = result.EnvironmentAudit is null
+                ? null
+                : JsonSerializer.Serialize(result.EnvironmentAudit)
         };
 
         db.RequestHistories.Add(history);
