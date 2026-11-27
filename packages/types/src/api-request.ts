@@ -1,0 +1,33 @@
+export type HttpMethod =
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "PATCH"
+  | "DELETE"
+  | "HEAD"
+  | "OPTIONS";
+
+export type RequestBodyType =
+  | "none"
+  | "json"
+  | "raw"
+  | "form-data"
+  | "x-www-form-urlencoded"
+  | "binary";
+
+export interface ApiRequest {
+  id: string;
+  collectionId: string;
+  folderId: string | null;
+  name: string;
+  description: string | null;
+  method: HttpMethod;
+  url: string;
+  headers: Record<string, string>;
+  queryParams: Record<string, string>;
+  body: string | null;
+  bodyType: RequestBodyType | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}

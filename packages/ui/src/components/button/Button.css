@@ -1,0 +1,43 @@
+.apihub-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+
+.apihub-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.apihub-button--primary {
+  background: #2563eb;
+  color: white;
+}
+
+.apihub-button--secondary {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+.apihub-button--danger {
+  background: #dc2626;
+  color: white;
+}
+
+.apihub-button--ghost {
+  background: transparent;
+  color: inherit;
+  border-color: #d1d5db;
+}
+
+.apihub-button:not(:disabled):hover {
+  opacity: 0.85;
+}
