@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using ApiHub.Api.Modules.Environments.Constants;
 using ApiHub.Api.Modules.Environments.DTOs;
 using ApiHub.Api.Modules.Environments.Exceptions;
 using ApiHub.Api.Modules.Environments.Models;
@@ -12,8 +13,6 @@ public sealed class EnvironmentResolutionContext
     private static readonly Regex VariablePattern = new(
         @"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}",
         RegexOptions.Compiled);
-
-    private const int MaxResolutionDepth = 10;
 
     private readonly IReadOnlyDictionary<string, EnvironmentVariable> _variables;
     private readonly IDataProtector _protector;
@@ -54,15 +53,27 @@ public sealed class EnvironmentResolutionContext
 
     public string ResolveText(string input)
     {
-        return ResolveTextInternal(input, 0);
+        if (input.Length > EnvironmentResolutionLimits.MaxOutputLength)
+            throw new EnvironmentResolutionException(
+                "ENVIRONMENT_INPUT_TOO_LARGE",
+                "Input exceeded the allowed size.");
+
+        var result = ResolveTextInternal(input, 0);
+
+        if (result.Length > EnvironmentResolutionLimits.MaxOutputLength)
+            throw new EnvironmentResolutionException(
+                "ENVIRONMENT_OUTPUT_TOO_LARGE",
+                "Resolved output exceeded the allowed size.");
+
+        return result;
     }
 
     private string ResolveTextInternal(string input, int depth)
     {
-        if (depth > MaxResolutionDepth)
+        if (depth > EnvironmentResolutionLimits.MaxDepth)
             throw new EnvironmentResolutionException(
-                "ENVIRONMENT_RESOLUTION_DEPTH_EXCEEDED",
-                "Environment variable resolution exceeded the maximum depth.");
+                "ENVIRONMENT_MAX_DEPTH_EXCEEDED",
+                "Environment variable dependency depth exceeded the allowed limit.");
 
         return VariablePattern.Replace(input, match =>
         {
@@ -76,11 +87,18 @@ public sealed class EnvironmentResolutionContext
                     "ENVIRONMENT_VARIABLE_NOT_FOUND",
                     $"Environment variable '{key}' was not found.");
 
-            if (!_resolvingKeys.Add(key))
+            if (_resolvingKeys.Contains(key))
                 throw new EnvironmentResolutionException(
-                    "ENVIRONMENT_VARIABLE_CIRCULAR_REFERENCE",
-                    "A circular environment variable reference was detected.");
+                    "ENVIRONMENT_CIRCULAR_REFERENCE",
+                    "Circular environment variable reference detected.");
 
+            if (!_resolvedVariableKeys.Contains(key) &&
+                _resolvedVariableKeys.Count >= EnvironmentResolutionLimits.MaxResolvedVariables)
+                throw new EnvironmentResolutionException(
+                    "ENVIRONMENT_VARIABLE_LIMIT_EXCEEDED",
+                    "Too many environment variables were resolved.");
+
+            _resolvingKeys.Add(key);
             _resolvedVariableKeys.Add(key);
 
             if (variable.IsSecret)
@@ -93,6 +111,11 @@ public sealed class EnvironmentResolutionContext
                     : variable.Value;
 
                 var resolvedValue = ResolveTextInternal(value, depth + 1);
+
+                if (resolvedValue.Length > EnvironmentResolutionLimits.MaxOutputLength)
+                    throw new EnvironmentResolutionException(
+                        "ENVIRONMENT_OUTPUT_TOO_LARGE",
+                        "Resolved environment variable output exceeded the allowed size.");
 
                 _resolvedValues[key] = resolvedValue;
 
@@ -126,11 +149,8 @@ public sealed class EnvironmentResolutionContext
 
     public bool ContainsSecrets(string input)
     {
-        return GetReferencedVariables(input)
-            .Any(key =>
-                _variables.TryGetValue(key, out var variable) &&
-                variable.IsSecret
-            );
+        ResolveText(input);
+        return _secretVariableKeys.Count > 0;
     }
 
     public EnvironmentResolutionAuditDto GetAuditMetadata(Guid environmentId)

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ApiHub.Api.Data;
+using ApiHub.Api.Modules.Environments.Constants;
 using ApiHub.Api.Modules.Environments.DTOs;
 using ApiHub.Api.Modules.Environments.Models;
 using ApiHub.Api.Modules.Identity.Services;
@@ -92,7 +93,7 @@ public sealed class EnvironmentVariableService(
         };
 
         dbContext.WorkspaceEnvironmentVariables.Add(variable);
-        changeLogService.Queue(environmentId, userId, "VariableCreated", variable.Key);
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableCreated, variable.Key);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -151,7 +152,7 @@ public sealed class EnvironmentVariableService(
         variable.IsSecret = request.IsSecret;
         variable.UpdatedAt = DateTime.UtcNow;
 
-        changeLogService.Queue(environmentId, userId, "VariableUpdated", variable.Key);
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableUpdated, variable.Key);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -187,7 +188,7 @@ public sealed class EnvironmentVariableService(
 
         var deletedKey = variable.Key;
         dbContext.WorkspaceEnvironmentVariables.Remove(variable);
-        changeLogService.Queue(environmentId, userId, "VariableDeleted", deletedKey);
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableDeleted, deletedKey);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -305,7 +306,7 @@ public sealed class EnvironmentVariableService(
                 existing.IsSecret = item.IsSecret;
                 existing.UpdatedAt = DateTime.UtcNow;
                 updatedCount++;
-                changeLogService.Queue(environmentId, userId, "VariableUpdated", item.Key);
+                changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableUpdated, item.Key);
             }
             else
             {
@@ -317,7 +318,7 @@ public sealed class EnvironmentVariableService(
                     IsSecret = item.IsSecret
                 });
                 createdCount++;
-                changeLogService.Queue(environmentId, userId, "VariableCreated", item.Key);
+                changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableCreated, item.Key);
             }
         }
 
@@ -394,7 +395,7 @@ public sealed class EnvironmentVariableService(
         variable.Key = newKey;
         variable.UpdatedAt = DateTime.UtcNow;
 
-        changeLogService.Queue(environmentId, userId, "VariableRenamed", newKey);
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableRenamed, newKey);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -490,7 +491,7 @@ public sealed class EnvironmentVariableService(
             .ExecuteDeleteAsync(cancellationToken);
 
         foreach (var key in keysToDelete)
-            changeLogService.Queue(environmentId, userId, "VariableDeleted", key);
+            changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.VariableDeleted, key);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

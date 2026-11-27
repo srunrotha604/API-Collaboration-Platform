@@ -1,3 +1,5 @@
+using ApiHub.Api.Modules.Identity.Models;
+
 namespace ApiHub.Api.Modules.Environments.Models;
 
 public class EnvironmentChangeLog
@@ -13,4 +15,6 @@ public class EnvironmentChangeLog
     public string? VariableKey { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public ApplicationUser User { get; set; } = null!;
 }

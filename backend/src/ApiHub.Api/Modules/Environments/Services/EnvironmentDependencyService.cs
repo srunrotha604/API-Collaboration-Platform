@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using ApiHub.Api.Data;
 using ApiHub.Api.Modules.Environments.DTOs;
 using ApiHub.Api.Modules.Identity.Services;
@@ -10,13 +9,9 @@ namespace ApiHub.Api.Modules.Environments.Services;
 public sealed class EnvironmentDependencyService(
     AppDbContext dbContext,
     WorkspaceAuthorizationService authorizationService,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    EnvironmentDependencyScanner dependencyScanner)
 {
-    private static readonly Regex VariablePattern = new(
-        @"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}",
-        RegexOptions.Compiled
-    );
-
     public async Task<EnvironmentDependencyResponse> GetDependenciesAsync(
         Guid workspaceId,
         Guid environmentId,
@@ -38,21 +33,18 @@ public sealed class EnvironmentDependencyService(
         if (!environmentExists)
             throw new KeyNotFoundException("Environment not found.");
 
-        // Secret values are stored encrypted — scanning them yields no matches,
-        // which is the correct behaviour (we cannot inspect protected values).
         var variables = await dbContext.WorkspaceEnvironmentVariables
             .AsNoTracking()
-            .Where(x => x.EnvironmentId == environmentId && !x.IsSecret)
-            .Select(x => new { x.Key, x.Value })
-            .ToListAsync(cancellationToken);
-
-        var allKeys = await dbContext.WorkspaceEnvironmentVariables
-            .AsNoTracking()
             .Where(x => x.EnvironmentId == environmentId)
-            .Select(x => x.Key)
             .ToListAsync(cancellationToken);
 
-        var keys = allKeys.ToHashSet(StringComparer.Ordinal);
+        var keys = variables
+            .Select(x => x.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Scanner decrypts secrets in memory so their {{key}} references are
+        // found correctly. Decrypted values are never returned to callers.
+        var scanned = dependencyScanner.Scan(variables);
 
         var dependencies = keys.ToDictionary(
             k => k,
@@ -60,15 +52,10 @@ public sealed class EnvironmentDependencyService(
             StringComparer.Ordinal
         );
 
-        foreach (var variable in variables)
+        foreach (var (key, refs) in scanned)
         {
-            var references = VariablePattern
-                .Matches(variable.Value)
-                .Select(match => match.Groups[1].Value)
-                .Where(key => keys.Contains(key));
-
-            foreach (var dep in references)
-                dependencies[variable.Key].Add(dep);
+            foreach (var dep in refs.Where(keys.Contains))
+                dependencies[key].Add(dep);
         }
 
         var usedBy = keys.ToDictionary(

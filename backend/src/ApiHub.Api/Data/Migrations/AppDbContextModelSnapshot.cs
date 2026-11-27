@@ -270,6 +270,9 @@ namespace ApiHub.Api.Data.Migrations
                     b.Property<long>("DurationMs")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("EnvironmentAuditJson")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
@@ -297,9 +300,6 @@ namespace ApiHub.Api.Data.Migrations
 
                     b.Property<bool>("ResponseBodyTruncated")
                         .HasColumnType("tinyint(1)");
-
-                    b.Property<string>("EnvironmentAuditJson")
-                        .HasColumnType("longtext");
 
                     b.Property<string>("ResponseHeaders")
                         .HasColumnType("longtext");
@@ -595,6 +595,41 @@ namespace ApiHub.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkspaceEnvironments");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentChangeLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("varchar(450)");
+
+                    b.Property<string>("VariableKey")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EnvironmentId", "CreatedAt");
+
+                    b.ToTable("EnvironmentChangeLogs");
                 });
 
             modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>
@@ -1200,10 +1235,25 @@ namespace ApiHub.Api.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentChangeLog", b =>
                 {
                     b.HasOne("ApiHub.Api.Modules.Environments.Models.Environment", null)
                         .WithMany()
+                        .HasForeignKey("EnvironmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>
+                {
+                    b.HasOne("ApiHub.Api.Modules.Environments.Models.Environment", null)
+                        .WithMany("Variables")
                         .HasForeignKey("EnvironmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1327,6 +1377,11 @@ namespace ApiHub.Api.Data.Migrations
                     b.Navigation("Collections");
 
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.Environment", b =>
+                {
+                    b.Navigation("Variables");
                 });
 #pragma warning restore 612, 618
         }

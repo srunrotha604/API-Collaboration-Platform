@@ -1,5 +1,6 @@
 using ApiHub.Api.Data;
 using ApiHub.Api.Modules.Environments.DTOs;
+using ApiHub.Api.Modules.Environments.Exceptions;
 using ApiHub.Api.Modules.Identity.Services;
 using ApiHub.Api.Modules.Workspaces.Services;
 using Microsoft.EntityFrameworkCore;
@@ -45,23 +46,22 @@ public sealed class EnvironmentResolutionPreviewService(
             throw new KeyNotFoundException("Environment variables were not found.");
 
         var referencedVariables = context.GetReferencedVariables(input);
-        var containsSecrets = context.ContainsSecrets(input);
 
-        // Never return decrypted secret values to the browser.
-        string resolvedValue;
-        if (containsSecrets)
+        try
         {
-            resolvedValue = "[REDACTED: INPUT CONTAINS SECRET VARIABLES]";
-        }
-        else
-        {
-            resolvedValue = context.ResolveText(input);
-        }
+            var resolvedValue = context.ResolveText(input);
+            var containsSecrets = context.ContainsSecrets(input);
 
-        return new EnvironmentResolutionPreviewResponse(
-            resolvedValue,
-            containsSecrets,
-            referencedVariables
-        );
+            // Never return decrypted secret values to the browser.
+            return new EnvironmentResolutionPreviewResponse(
+                ResolvedValue: containsSecrets ? null : resolvedValue,
+                ContainsSecrets: containsSecrets,
+                ReferencedVariables: referencedVariables
+            );
+        }
+        catch (EnvironmentResolutionException)
+        {
+            throw;
+        }
     }
 }

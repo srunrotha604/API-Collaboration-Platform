@@ -39,7 +39,7 @@ public sealed class EnvironmentChangeLogConfiguration
             .HasForeignKey(x => x.EnvironmentId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<ApplicationUser>()
+        builder.HasOne(x => x.User)
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Restrict);

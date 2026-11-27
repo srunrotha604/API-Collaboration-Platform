@@ -1,7 +1,8 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using ApiHub.Api.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using System.Text.RegularExpressions;
 
 namespace ApiHub.Api.Modules.Environments.Services;
 
@@ -36,12 +37,22 @@ public sealed class VariableResolutionService
             .Where(x => x.EnvironmentId == environmentId)
             .ToListAsync(cancellationToken);
 
-        var variableMap = variables.ToDictionary(
-            x => x.Key,
-            x => x.IsSecret
-                ? _protector.Unprotect(x.Value)
-                : x.Value,
-            StringComparer.Ordinal);
+        var variableMap = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var variable in variables)
+        {
+            try
+            {
+                variableMap[variable.Key] = variable.IsSecret
+                    ? _protector.Unprotect(variable.Value)
+                    : variable.Value;
+            }
+            catch (CryptographicException)
+            {
+                throw new InvalidOperationException(
+                    "Unable to decrypt an environment secret.");
+            }
+        }
 
         return VariablePattern.Replace(input, match =>
         {

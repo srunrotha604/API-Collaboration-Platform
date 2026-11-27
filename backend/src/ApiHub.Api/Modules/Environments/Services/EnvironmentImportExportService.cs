@@ -42,7 +42,13 @@ public sealed class EnvironmentImportExportService
         var userId = _currentUser.UserId
             ?? throw new UnauthorizedAccessException();
 
-        if (!await _authorization.CanViewAsync(workspaceId, userId))
+        // Exporting plaintext secret values requires Owner/Admin; members can
+        // export non-secret values only.
+        var canExport = includeSecretValues
+            ? await _authorization.CanManageMembersAsync(workspaceId, userId)
+            : await _authorization.CanViewAsync(workspaceId, userId);
+
+        if (!canExport)
             throw new UnauthorizedAccessException();
 
         var environment = await _db.WorkspaceEnvironments

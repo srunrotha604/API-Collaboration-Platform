@@ -154,6 +154,9 @@ try
     builder.Services.AddScoped<EnvironmentService>();
     builder.Services.AddScoped<EnvironmentVariableService>();
     builder.Services.AddScoped<EnvironmentChangeLogService>();
+    builder.Services.Configure<EnvironmentHistoryOptions>(
+        builder.Configuration.GetSection("EnvironmentHistory"));
+    builder.Services.AddScoped<EnvironmentChangeHistoryCleanupService>();
     builder.Services.AddScoped<EnvironmentSecretService>();
     builder.Services.AddScoped<ActiveEnvironmentService>();
     builder.Services.AddScoped<VariableResolutionService>();
@@ -167,6 +170,7 @@ try
     builder.Services.AddScoped<UnresolvedVariableService>();
     builder.Services.AddScoped<EnvironmentDependencyService>();
     builder.Services.AddScoped<EnvironmentDependencyValidator>();
+    builder.Services.AddScoped<EnvironmentDependencyScanner>();
     builder.Services.AddScoped<EnvironmentResolutionPreviewService>();
     builder.Services.AddScoped<EnvironmentExecutionValidationService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
@@ -306,6 +310,9 @@ try
     api.MapGroup("/workspaces/{workspaceId:guid}/environments")
         .MapEnvironmentEndpoints()
         .RequireAuthorization();
+
+    api.MapGroup("/workspaces/{workspaceId:guid}/environments")
+        .MapEnvironmentChangeHistoryEndpoints();
 
     api.MapGroup(
             "/workspaces/{workspaceId:guid}/environments/{environmentId:guid}/variables")

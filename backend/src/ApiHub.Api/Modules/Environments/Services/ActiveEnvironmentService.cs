@@ -81,6 +81,10 @@ public sealed class ActiveEnvironmentService(
         var userId = currentUserService.UserId
             ?? throw new UnauthorizedAccessException();
 
+        if (!await authorizationService.CanViewAsync(workspaceId, userId))
+            throw new UnauthorizedAccessException(
+                "You don't have access to this workspace.");
+
         var membership = await dbContext.WorkspaceMembers
             .SingleOrDefaultAsync(
                 x => x.WorkspaceId == workspaceId &&

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ApiHub.Api.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,14 @@ public sealed class EnvironmentSecretService
                 "The requested environment variable is not a secret.");
         }
 
-        return _protector.Unprotect(variable.Value);
+        try
+        {
+            return _protector.Unprotect(variable.Value);
+        }
+        catch (CryptographicException)
+        {
+            throw new InvalidOperationException(
+                "Unable to decrypt the environment secret.");
+        }
     }
 }

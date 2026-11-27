@@ -5,7 +5,7 @@ public sealed record EnvironmentResolutionPreviewRequest(
 );
 
 public sealed record EnvironmentResolutionPreviewResponse(
-    string ResolvedValue,
+    string? ResolvedValue,
     bool ContainsSecrets,
     IReadOnlyList<string> ReferencedVariables
 );

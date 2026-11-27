@@ -1,4 +1,5 @@
 using ApiHub.Api.Data;
+using ApiHub.Api.Modules.Environments.Constants;
 using ApiHub.Api.Modules.Environments.DTOs;
 using ApiHub.Api.Modules.Environments.Models;
 using ApiHub.Api.Modules.Identity.Services;
@@ -57,7 +58,7 @@ public sealed class EnvironmentService(
         };
 
         dbContext.WorkspaceEnvironments.Add(environment);
-        changeLogService.Queue(environment.Id, userId, "EnvironmentCreated");
+        changeLogService.Queue(environment.Id, userId, EnvironmentChangeActions.EnvironmentCreated);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -169,7 +170,7 @@ public sealed class EnvironmentService(
         environment.Description = request.Description?.Trim();
         environment.UpdatedAt = DateTime.UtcNow;
 
-        changeLogService.Queue(environmentId, userId, "EnvironmentUpdated");
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.EnvironmentUpdated);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -212,7 +213,7 @@ public sealed class EnvironmentService(
                 cancellationToken);
 
         dbContext.WorkspaceEnvironments.Remove(environment);
-        changeLogService.Queue(environmentId, userId, "EnvironmentDeleted");
+        changeLogService.Queue(environmentId, userId, EnvironmentChangeActions.EnvironmentDeleted);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -268,7 +269,7 @@ public sealed class EnvironmentService(
         };
 
         dbContext.WorkspaceEnvironments.Add(duplicate);
-        changeLogService.Queue(duplicate.Id, userId, "EnvironmentDuplicated");
+        changeLogService.Queue(duplicate.Id, userId, EnvironmentChangeActions.EnvironmentDuplicated);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
