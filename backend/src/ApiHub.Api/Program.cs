@@ -51,7 +51,7 @@ try
     // ── Database ─────────────────────────────────────────────────────────────
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
     builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0))));
 
     // ── Identity ─────────────────────────────────────────────────────────────
     builder.Services
@@ -117,7 +117,7 @@ try
     builder.Services.AddCors(options =>
     {
         options.AddPolicy("WebClient", policy =>
-            policy.WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? ["http://localhost:3000"])
+            policy.WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? ["http://localhost:3000", "http://localhost:1420"])
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials());
@@ -175,7 +175,6 @@ try
     builder.Services.AddScoped<EnvironmentExecutionValidationService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
 
-    builder.Services.AddControllers();
     builder.Services.AddOpenApi();
     builder.Services.AddProblemDetails();
 
@@ -196,9 +195,9 @@ try
 
     // ── Health checks ─────────────────────────────────────────────────────────
     builder.Services.AddHealthChecks()
-        .AddCheck<LivenessHealthCheck>("api",    tags: ["live"])
-        .AddCheck<DatabaseHealthCheck>("mysql",  tags: ["ready"])
-        .AddCheck<RedisHealthCheck>("redis",     tags: ["ready"]);
+        .AddCheck<LivenessHealthCheck>("api", tags: ["live"])
+        .AddCheck<DatabaseHealthCheck>("mysql", tags: ["ready"])
+        .AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
 
     var keysPath = builder.Configuration["DataProtection:KeysPath"]
         ?? Path.Combine(builder.Environment.ContentRootPath, ".keys");
@@ -229,7 +228,6 @@ try
     app.UseCors("WebClient");
     app.UseAuthentication();
     app.UseAuthorization();
-    app.MapControllers();
 
     // ── Versioned minimal API group ───────────────────────────────────────────
     var versionSet = app.NewApiVersionSet()
@@ -375,9 +373,9 @@ try
 
     api.MapGet("/info", () => Results.Ok(new
     {
-        name    = "APIHub API",
+        name = "APIHub API",
         version = "1.0",
-        status  = "Running"
+        status = "Running"
     }))
     .MapToApiVersion(1, 0)
     .WithName("GetApiInfo")
@@ -428,8 +426,8 @@ static async Task WriteHealthResponse(HttpContext ctx, HealthReport report)
         status = report.Status.ToString(),
         checks = report.Entries.Select(e => new
         {
-            name    = e.Key,
-            status  = e.Value.Status.ToString(),
+            name = e.Key,
+            status = e.Value.Status.ToString(),
             message = e.Value.Description ?? e.Value.Exception?.Message
         }),
         duration = report.TotalDuration.TotalMilliseconds

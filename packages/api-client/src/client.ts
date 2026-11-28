@@ -3,10 +3,15 @@ import { ApiError } from "./errors";
 export interface ApiClientOptions {
   baseUrl: string;
   getAccessToken?: () => string | null | Promise<string | null>;
+  onUnauthorized?: () => void;
 }
 
 export class ApiClient {
-  constructor(private readonly options: ApiClientOptions) {}
+  private readonly onUnauthorized?: () => void;
+
+  constructor(private readonly options: ApiClientOptions) {
+    this.onUnauthorized = options.onUnauthorized;
+  }
 
   async request<T>(
     path: string,
@@ -31,6 +36,15 @@ export class ApiClient {
         headers,
       }
     );
+
+    if (response.status === 401) {
+      this.onUnauthorized?.();
+
+      throw new ApiError(
+        "Your session has expired. Please sign in again.",
+        401
+      );
+    }
 
     if (!response.ok) {
       const details = await response.json().catch(() => null);

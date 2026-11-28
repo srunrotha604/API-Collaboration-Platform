@@ -1,24 +1,27 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
 
-import type { CurrentUser } from "@apihub/api-client";
-
+import type { CurrentUser, LoginRequest } from "@apihub/api-client";
 import {
   desktopLogin,
   desktopLogout,
   restoreDesktopSession,
 } from "../../lib/desktop-auth";
+import { setUnauthorizedHandler, tokenManager } from "../../lib/api";
 
 interface AuthContextValue {
   user: CurrentUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  isAuthenticated: boolean;
+  login: (credentials: LoginRequest) => Promise<void>;
   logout: () => Promise<void>;
+  handleAuthenticationFailure: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,6 +40,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setUser(currentUser);
         }
+      } catch {
+        if (!cancelled) {
+          setUser(null);
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -51,18 +58,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  async function login(email: string, password: string) {
-    const currentUser = await desktopLogin({ email, password });
-    setUser(currentUser);
-  }
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      tokenManager.clear();
+      setUser(null);
+    });
 
-  async function logout() {
-    await desktopLogout();
+    return () => {
+      setUnauthorizedHandler(() => {});
+    };
+  }, []);
+
+  const login = useCallback(async (credentials: LoginRequest) => {
+    const currentUser = await desktopLogin(credentials);
+    setUser(currentUser);
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await desktopLogout();
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  const handleAuthenticationFailure = useCallback(() => {
     setUser(null);
-  }
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAuthenticated: user !== null,
+        login,
+        logout,
+        handleAuthenticationFailure,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -72,7 +106,7 @@ export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider.");
+    throw new Error("useAuth must be used within AuthProvider");
   }
 
   return context;

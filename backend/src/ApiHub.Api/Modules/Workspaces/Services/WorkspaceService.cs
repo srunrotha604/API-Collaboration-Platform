@@ -401,20 +401,16 @@ public class WorkspaceService(
         string userId)
     {
         return await db.WorkspaceMembers
+            .AsNoTracking()
             .Where(x => x.UserId == userId)
-            .Join(
-                db.Workspaces,
-                member => member.WorkspaceId,
-                workspace => workspace.Id,
-                (member, workspace) => new WorkspaceListResponse(
-                    workspace.Id,
-                    workspace.Name,
-                    workspace.Slug,
-                    workspace.OwnerId,
-                    workspace.CreatedAt
-                )
-            )
-            .OrderByDescending(x => x.CreatedAt)
+            .OrderByDescending(x => x.Workspace.CreatedAt)
+            .Select(x => new WorkspaceListResponse(
+                x.Workspace.Id,
+                x.Workspace.Name,
+                x.Workspace.Slug,
+                x.Workspace.OwnerId,
+                x.Workspace.CreatedAt
+            ))
             .ToListAsync();
     }
 

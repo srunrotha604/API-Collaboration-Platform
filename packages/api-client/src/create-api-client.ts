@@ -2,23 +2,34 @@ import { ApiClient } from "./client";
 import { AuthService } from "./auth/auth.service";
 import { AuthSession } from "./auth/auth-session";
 import { TokenManager } from "./auth/token-manager";
+import type { TokensUpdatedCallback } from "./auth/token-manager";
+import { WorkspaceService, WorkspaceMemberService } from "./workspaces";
 
-export function createApiClient(baseUrl: string) {
-  const publicClient = new ApiClient({
-    baseUrl,
-  });
+export interface CreateApiClientOptions {
+  baseUrl: string;
+  onTokensUpdated?: TokensUpdatedCallback;
+  onUnauthorized?: () => void;
+}
+
+export function createApiClient({
+  baseUrl,
+  onTokensUpdated,
+  onUnauthorized,
+}: CreateApiClientOptions) {
+  const publicClient = new ApiClient({ baseUrl });
 
   const authService = new AuthService(publicClient);
 
-  const tokenManager = new TokenManager(async (refreshToken) => {
-    return publicClient.post("/api/v1/auth/refresh", {
-      refreshToken,
-    });
-  });
+  const tokenManager = new TokenManager(
+    async (refreshToken) =>
+      publicClient.post("/api/v1/auth/refresh", { refreshToken }),
+    onTokensUpdated
+  );
 
   const authenticatedClient = new ApiClient({
     baseUrl,
     getAccessToken: () => tokenManager.getAccessToken(),
+    onUnauthorized,
   });
 
   const authenticatedAuthService = new AuthService(authenticatedClient);
@@ -28,11 +39,16 @@ export function createApiClient(baseUrl: string) {
     tokenManager
   );
 
+  const workspaceService = new WorkspaceService(authenticatedClient);
+  const workspaceMemberService = new WorkspaceMemberService(authenticatedClient);
+
   return {
     publicClient,
     authenticatedClient,
     authService,
     authSession,
     tokenManager,
+    workspaceService,
+    workspaceMemberService,
   };
 }

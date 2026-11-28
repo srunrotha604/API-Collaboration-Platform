@@ -2,7 +2,6 @@ import type { CurrentUser, LoginRequest } from "@apihub/api-client";
 
 import { api, authenticatedApi, tokenManager } from "./api";
 import {
-  saveRefreshToken,
   getRefreshToken,
   deleteRefreshToken,
 } from "./secure-storage";
@@ -10,13 +9,11 @@ import {
 export async function desktopLogin(
   credentials: LoginRequest
 ): Promise<CurrentUser> {
-  const tokens = await api.authService.login(credentials);
-
-  tokenManager.setTokens(tokens);
-
-  await saveRefreshToken(tokens.refreshToken);
-
   try {
+    const tokens = await api.authService.login(credentials);
+
+    await tokenManager.setTokens(tokens);
+
     return await authenticatedApi.get<CurrentUser>(
       "/api/v1/auth/me"
     );
@@ -27,26 +24,42 @@ export async function desktopLogin(
   }
 }
 
-export async function restoreDesktopSession(): Promise<CurrentUser | null> {
-  const refreshToken = await getRefreshToken();
+let restorationPromise: Promise<CurrentUser | null> | null = null;
 
-  if (!refreshToken) {
-    return null;
+export function restoreDesktopSession(): Promise<CurrentUser | null> {
+  if (!restorationPromise) {
+    restorationPromise = restoreDesktopSessionInternal().finally(() => {
+      restorationPromise = null;
+    });
   }
 
+  return restorationPromise;
+}
+
+async function restoreDesktopSessionInternal(): Promise<CurrentUser | null> {
   try {
+    const refreshToken = await getRefreshToken();
+
+    if (!refreshToken) {
+      return null;
+    }
+
     const tokens = await api.authService.refresh({ refreshToken });
 
-    tokenManager.setTokens(tokens);
-
-    await saveRefreshToken(tokens.refreshToken);
+    // This also saves the newly rotated refresh token to Keychain.
+    await tokenManager.setTokens(tokens);
 
     return await authenticatedApi.get<CurrentUser>(
       "/api/v1/auth/me"
     );
   } catch {
     tokenManager.clear();
-    await deleteRefreshToken();
+
+    try {
+      await deleteRefreshToken();
+    } catch {
+      // Ignore cleanup errors.
+    }
 
     return null;
   }

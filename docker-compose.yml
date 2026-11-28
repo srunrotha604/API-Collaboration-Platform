@@ -10,7 +10,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./infrastructure/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -50,6 +50,7 @@ services:
       Jwt__Issuer: "apihub-api"
       Jwt__Audience: "apihub-clients"
       AllowedOrigins__0: "http://localhost:3000"
+      AllowedOrigins__1: "http://localhost:1420"
       FileStorage__RootPath: /app/data/request-files
       DataProtection__KeysPath: /app/data-protection-keys
     ports:

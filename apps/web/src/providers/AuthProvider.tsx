@@ -9,7 +9,8 @@ import {
 } from "react";
 
 import type { CurrentUser } from "@apihub/api-client";
-import { authSession } from "@/lib/api";
+import { AuthLoading } from "@apihub/ui";
+import { authSession, setUnauthorizedHandler, tokenManager } from "@/lib/api";
 
 interface AuthContextValue {
   user: CurrentUser | null;
@@ -23,6 +24,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      tokenManager.clear();
+      setUser(null);
+    });
+
+    return () => {
+      setUnauthorizedHandler(() => {});
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function logout() {
     await authSession.logout();
     setUser(null);
+  }
+
+  if (loading) {
+    return <AuthLoading />;
   }
 
   return (

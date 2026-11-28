@@ -1,0 +1,21 @@
+.apihub-auth-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.apihub-auth-navigation button {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font: inherit;
+  padding: 6px;
+}
+
+.apihub-auth-navigation button:disabled {
+  color: #777;
+  cursor: default;
+}

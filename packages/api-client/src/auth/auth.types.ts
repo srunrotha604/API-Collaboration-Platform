@@ -9,6 +9,7 @@ export interface RegisterResponse {
   email: string;
   displayName: string;
   createdAt: string;
+  confirmationToken?: string;
 }
 
 export interface LoginRequest {

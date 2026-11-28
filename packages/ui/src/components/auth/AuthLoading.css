@@ -1,0 +1,25 @@
+.apihub-auth-loading {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.apihub-auth-loading__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e2e8f0;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: apihub-auth-spin 0.8s linear infinite;
+}
+
+@keyframes apihub-auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

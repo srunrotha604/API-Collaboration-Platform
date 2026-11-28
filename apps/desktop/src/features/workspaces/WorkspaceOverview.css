@@ -1,0 +1,42 @@
+.workspace-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.workspace-overview header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.workspace-overview header p {
+  margin-top: 8px;
+  color: var(--text-secondary, #888);
+}
+
+.workspace-overview__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.workspace-overview__details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.workspace-overview__details span {
+  color: var(--text-secondary, #888);
+  font-size: 13px;
+}
+
+.workspace-overview__details strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}

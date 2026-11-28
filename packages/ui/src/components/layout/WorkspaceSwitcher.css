@@ -1,0 +1,108 @@
+.apihub-workspace-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px;
+  margin-bottom: 24px;
+  position: relative;
+}
+
+.apihub-workspace-switcher__label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.apihub-workspace-switcher__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.apihub-workspace-switcher__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.apihub-workspace-switcher__trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apihub-workspace-switcher__chevron {
+  flex-shrink: 0;
+  margin-left: 8px;
+  color: #64748b;
+}
+
+.apihub-workspace-switcher__dropdown {
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  right: 8px;
+  z-index: 100;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.apihub-workspace-switcher__option {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.apihub-workspace-switcher__option:hover {
+  background: var(--surface-secondary, #f1f5f9);
+}
+
+.apihub-workspace-switcher__option--selected {
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.apihub-workspace-switcher__empty {
+  padding: 10px 12px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.workspace-switcher__create {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--border-color, #ddd);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-switcher__create:hover {
+  background: var(--surface-secondary, #eee);
+}
+
+.workspace-switcher__create span {
+  font-size: 18px;
+}

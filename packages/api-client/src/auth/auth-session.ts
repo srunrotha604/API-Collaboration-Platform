@@ -13,7 +13,7 @@ export class AuthSession {
   async login(data: LoginRequest): Promise<CurrentUser> {
     const tokens = await this.authService.login(data);
 
-    this.tokenManager.setTokens(tokens);
+    await this.tokenManager.setTokens(tokens);
 
     const user = await this.authService.getCurrentUser();
 

@@ -1,10 +1,23 @@
 import { createApiClient } from "@apihub/api-client";
 
-export const api = createApiClient(
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080"
-);
+let unauthorizedHandler: (() => void) | undefined;
+
+export function setUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler;
+}
+
+export const api = createApiClient({
+  baseUrl:
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080",
+
+  onUnauthorized: () => {
+    unauthorizedHandler?.();
+  },
+});
 
 export const publicApi = api.publicClient;
 export const authenticatedApi = api.authenticatedClient;
 export const authSession = api.authSession;
 export const tokenManager = api.tokenManager;
+export const workspaceService = api.workspaceService;
+export const workspaceMemberService = api.workspaceMemberService;

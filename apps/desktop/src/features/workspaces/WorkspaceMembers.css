@@ -1,0 +1,42 @@
+.workspace-members {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workspace-members h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.workspace-members__list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 10px;
+}
+
+.workspace-members__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+}
+
+.workspace-members__item + .workspace-members__item {
+  border-top: 1px solid var(--border-color, #ddd);
+}
+
+.workspace-members__item p {
+  margin: 4px 0 0;
+  color: var(--text-secondary, #888);
+  font-size: 13px;
+}
+
+.workspace-members__item > span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface-secondary, #eee);
+  font-size: 12px;
+}

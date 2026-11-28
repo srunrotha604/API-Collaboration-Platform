@@ -9,29 +9,32 @@ export type RefreshTokenCallback = (
   refreshToken: string
 ) => Promise<AuthTokenResponse>;
 
+export type TokensUpdatedCallback = (
+  tokens: AuthTokenResponse
+) => Promise<void>;
+
 export class TokenManager {
   private accessToken: string | null = null;
   private refreshToken: string | null = null;
   private expiresAt = 0;
-
   private refreshPromise: Promise<string | null> | null = null;
 
   constructor(
-    private readonly refreshCallback: RefreshTokenCallback
+    private readonly refreshCallback: RefreshTokenCallback,
+    private readonly onTokensUpdated?: TokensUpdatedCallback
   ) {}
 
-  setTokens(tokens: AuthTokenResponse): void {
+  async setTokens(tokens: AuthTokenResponse): Promise<void> {
     this.accessToken = tokens.accessToken;
     this.refreshToken = tokens.refreshToken;
     this.expiresAt = Date.now() + tokens.expiresIn * 1000;
+
+    await this.onTokensUpdated?.(tokens);
   }
 
   async getAccessToken(): Promise<string | null> {
-    if (!this.accessToken) {
-      return null;
-    }
+    if (!this.accessToken) return null;
 
-    // Refresh 30 seconds before expiration.
     if (Date.now() < this.expiresAt - 30_000) {
       return this.accessToken;
     }
@@ -42,11 +45,9 @@ export class TokenManager {
     }
 
     if (!this.refreshPromise) {
-      this.refreshPromise = this.refreshCallback(
-        this.refreshToken
-      )
-        .then((tokens) => {
-          this.setTokens(tokens);
+      this.refreshPromise = this.refreshCallback(this.refreshToken)
+        .then(async (tokens) => {
+          await this.setTokens(tokens);
           return this.accessToken;
         })
         .catch((error) => {

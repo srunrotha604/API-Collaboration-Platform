@@ -1,10 +1,28 @@
 import { createApiClient } from "@apihub/api-client";
+import { saveRefreshToken } from "./secure-storage";
 
-export const api = createApiClient(
-  import.meta.env.VITE_API_URL ?? "http://localhost:8080"
-);
+let unauthorizedHandler: (() => void) | undefined;
+
+export function setUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler;
+}
+
+export const api = createApiClient({
+  baseUrl:
+    import.meta.env.VITE_API_URL ?? "http://localhost:8080",
+
+  onTokensUpdated: async (tokens) => {
+    await saveRefreshToken(tokens.refreshToken);
+  },
+
+  onUnauthorized: () => {
+    unauthorizedHandler?.();
+  },
+});
 
 export const publicApi = api.publicClient;
 export const authenticatedApi = api.authenticatedClient;
 export const authSession = api.authSession;
 export const tokenManager = api.tokenManager;
+export const workspaceService = api.workspaceService;
+export const workspaceMemberService = api.workspaceMemberService;
