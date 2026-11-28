@@ -3,7 +3,7 @@ import { AuthService } from "./auth/auth.service";
 import { AuthSession } from "./auth/auth-session";
 import { TokenManager } from "./auth/token-manager";
 import type { TokensUpdatedCallback } from "./auth/token-manager";
-import { WorkspaceService, WorkspaceMemberService } from "./workspaces";
+import { WorkspaceService, WorkspaceMemberService, WorkspaceInvitationService } from "./workspaces";
 
 export interface CreateApiClientOptions {
   baseUrl: string;
@@ -41,6 +41,7 @@ export function createApiClient({
 
   const workspaceService = new WorkspaceService(authenticatedClient);
   const workspaceMemberService = new WorkspaceMemberService(authenticatedClient);
+  const workspaceInvitationService = new WorkspaceInvitationService(authenticatedClient);
 
   return {
     publicClient,
@@ -50,5 +51,6 @@ export function createApiClient({
     tokenManager,
     workspaceService,
     workspaceMemberService,
+    workspaceInvitationService,
   };
 }

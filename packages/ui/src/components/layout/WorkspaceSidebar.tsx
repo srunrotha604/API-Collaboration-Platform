@@ -4,7 +4,10 @@ export type WorkspaceSection =
   | "overview"
   | "collections"
   | "environments"
-  | "history";
+  | "history"
+  | "members"
+  | "invitations"
+  | "settings";
 
 export interface WorkspaceSidebarProps {
   activeSection: WorkspaceSection;
@@ -19,6 +22,9 @@ const navigationItems: {
   { id: "collections", label: "Collections" },
   { id: "environments", label: "Environments" },
   { id: "history", label: "History" },
+  { id: "members", label: "Members" },
+  { id: "invitations", label: "Invitations" },
+  { id: "settings", label: "Settings" },
 ];
 
 export function WorkspaceSidebar({

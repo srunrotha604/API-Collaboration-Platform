@@ -1,0 +1,165 @@
+import { useEffect, useState } from "react";
+import type { WorkspaceMemberListItem } from "@apihub/api-client";
+
+import { workspaceMemberService } from "../../lib/api";
+import { useWorkspace } from "../../contexts/WorkspaceContext";
+
+export function WorkspaceMemberManagement() {
+  const { selectedWorkspace, currentRole } = useWorkspace();
+
+  const [members, setMembers] = useState<WorkspaceMemberListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const canManageMembers =
+    currentRole === "Owner" || currentRole === "Admin";
+
+  useEffect(() => {
+    if (!selectedWorkspace) {
+      setMembers([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadMembers() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const result = await workspaceMemberService.list(
+          selectedWorkspace!.id
+        );
+
+        if (!cancelled) {
+          setMembers(result);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load members."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadMembers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedWorkspace?.id]);
+
+  async function handleRoleChange(
+    userId: string,
+    role: "Admin" | "Member"
+  ) {
+    if (!selectedWorkspace) return;
+
+    try {
+      await workspaceMemberService.updateRole(
+        selectedWorkspace.id,
+        userId,
+        role
+      );
+
+      const updated = await workspaceMemberService.list(
+        selectedWorkspace.id
+      );
+
+      setMembers(updated);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to update member role."
+      );
+    }
+  }
+
+  async function handleRemove(userId: string) {
+    if (!selectedWorkspace) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to remove this member?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await workspaceMemberService.remove(
+        selectedWorkspace.id,
+        userId
+      );
+
+      const updated = await workspaceMemberService.list(
+        selectedWorkspace.id
+      );
+
+      setMembers(updated);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to remove member."
+      );
+    }
+  }
+
+  if (!selectedWorkspace) {
+    return <p>Select a workspace first.</p>;
+  }
+
+  if (loading) {
+    return <p>Loading members...</p>;
+  }
+
+  return (
+    <section>
+      <h1>Team members</h1>
+
+      {error && <p role="alert">{error}</p>}
+
+      {members.map((member) => (
+        <div key={member.userId}>
+          <div>
+            <strong>{member.displayName}</strong>
+            <p>{member.email}</p>
+            <span>{member.role}</span>
+          </div>
+
+          {canManageMembers && member.role !== "Owner" && (
+            <div>
+              <select
+                value={member.role}
+                onChange={(event) =>
+                  handleRoleChange(
+                    member.userId,
+                    event.target.value as "Admin" | "Member"
+                  )
+                }
+                disabled={
+                  currentRole === "Admin" && member.role === "Admin"
+                }
+              >
+                <option value="Member">Member</option>
+                <option value="Admin">Admin</option>
+              </select>
+
+              <button onClick={() => handleRemove(member.userId)}>
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}

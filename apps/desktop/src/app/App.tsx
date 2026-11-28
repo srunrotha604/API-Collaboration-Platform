@@ -5,7 +5,7 @@ import {
   type WorkspaceSection,
 } from "@apihub/ui";
 
-import type { WorkspaceListItem } from "@apihub/api-client";
+import type { WorkspaceListItem, WorkspaceMemberListItem } from "@apihub/api-client";
 import { useAuth } from "./providers/AuthProvider";
 import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
 import { Sidebar } from "../components/layout/Sidebar";
@@ -13,7 +13,9 @@ import { Header } from "../components/layout/Header";
 import { WorkspacePage } from "../features/workspace/WorkspacePage";
 import { WorkspaceProvider } from "../contexts/WorkspaceContext";
 import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
-import { workspaceService } from "../lib/api";
+import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
+import { initializeDeepLinks } from "../lib/deep-link";
+import { workspaceService, workspaceMemberService } from "../lib/api";
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -27,6 +29,10 @@ export default function App() {
   const [workspacesLoading, setWorkspacesLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
+  const [workspaceMembers, setWorkspaceMembers] =
+    useState<WorkspaceMemberListItem[]>([]);
+  const [invitationToken, setInvitationToken] =
+    useState<string | null>(null);
 
   const loadWorkspaces = useCallback(async () => {
     try {
@@ -36,6 +42,14 @@ export default function App() {
       const result = await workspaceService.list();
 
       setWorkspaces(result);
+
+      setSelectedWorkspaceId((currentId) => {
+        if (currentId && result.some((w) => w.id === currentId)) {
+          return currentId;
+        }
+        return result[0]?.id ?? null;
+      });
+
       return result;
     } catch (error) {
       setWorkspaceError(
@@ -50,14 +64,55 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let unlisten: (() => void) | undefined;
+
+    initializeDeepLinks((token) => {
+      setInvitationToken(token);
+    }).then((cleanup) => {
+      unlisten = cleanup;
+    });
+
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
 
-    void loadWorkspaces().then((result) => {
-      if (result.length > 0) {
-        setSelectedWorkspaceId(result[0].id);
-      }
-    });
+    void loadWorkspaces();
   }, [user, loadWorkspaces]);
+
+  useEffect(() => {
+    if (!selectedWorkspaceId) {
+      setWorkspaceMembers([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadMembers() {
+      try {
+        const result = await workspaceMemberService.list(
+          selectedWorkspaceId!
+        );
+
+        if (!cancelled) {
+          setWorkspaceMembers(result);
+        }
+      } catch {
+        if (!cancelled) {
+          setWorkspaceMembers([]);
+        }
+      }
+    }
+
+    void loadMembers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedWorkspaceId]);
 
   if (loading) {
     return <AuthLoading />;
@@ -75,6 +130,8 @@ export default function App() {
       loading={workspacesLoading}
       error={workspaceError}
       reloadWorkspaces={async () => { await loadWorkspaces(); }}
+      members={workspaceMembers}
+      currentUserId={user.userId}
     >
       <AppLayout
         sidebar={
@@ -106,6 +163,17 @@ export default function App() {
             setSelectedWorkspaceId(workspace.id);
           }}
           onCancel={() => setShowCreateWorkspace(false)}
+        />
+      )}
+
+      {invitationToken && (
+        <AcceptInvitation
+          token={invitationToken}
+          onAccepted={async (workspaceId) => {
+            setInvitationToken(null);
+            await loadWorkspaces();
+            setSelectedWorkspaceId(workspaceId);
+          }}
         />
       )}
     </WorkspaceProvider>

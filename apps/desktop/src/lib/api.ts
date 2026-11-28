@@ -26,3 +26,4 @@ export const authSession = api.authSession;
 export const tokenManager = api.tokenManager;
 export const workspaceService = api.workspaceService;
 export const workspaceMemberService = api.workspaceMemberService;
+export const workspaceInvitationService = api.workspaceInvitationService;

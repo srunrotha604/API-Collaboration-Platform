@@ -32,11 +32,12 @@ public sealed class WorkspaceAuthorizationService(AppDbContext db)
         string userId,
         params string[] roles)
     {
+        var roleList = new List<string>(roles);
         return await db.WorkspaceMembers
             .AnyAsync(x =>
                 x.WorkspaceId == workspaceId &&
                 x.UserId == userId &&
-                roles.Contains(x.Role));
+                roleList.Contains(x.Role));
     }
 
     public async Task<bool> CanViewAsync(

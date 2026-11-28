@@ -4,7 +4,8 @@ import {
   type ReactNode,
 } from "react";
 
-import type { WorkspaceListItem } from "@apihub/api-client";
+import type { WorkspaceListItem, WorkspaceMemberListItem } from "@apihub/api-client";
+import type { Workspace } from "@apihub/types";
 
 interface WorkspaceContextValue {
   workspaces: WorkspaceListItem[];
@@ -14,6 +15,9 @@ interface WorkspaceContextValue {
   loading: boolean;
   error: string | null;
   reloadWorkspaces: () => Promise<void>;
+  updateWorkspace: (workspace: Workspace) => void;
+  currentMembership: WorkspaceMemberListItem | null;
+  currentRole: WorkspaceMemberListItem["role"] | null;
 }
 
 const WorkspaceContext =
@@ -27,6 +31,8 @@ interface WorkspaceProviderProps {
   loading: boolean;
   error: string | null;
   reloadWorkspaces: () => Promise<void>;
+  members: WorkspaceMemberListItem[];
+  currentUserId: string;
 }
 
 export function WorkspaceProvider({
@@ -37,11 +43,21 @@ export function WorkspaceProvider({
   loading,
   error,
   reloadWorkspaces,
+  members,
+  currentUserId,
 }: WorkspaceProviderProps) {
   const selectedWorkspace =
     workspaces.find(
       (workspace) => workspace.id === selectedWorkspaceId
     ) ?? null;
+
+  const updateWorkspace = (_workspace: Workspace) => {
+    void reloadWorkspaces();
+  };
+
+  const currentMembership =
+    members.find((member) => member.userId === currentUserId) ?? null;
+  const currentRole = currentMembership?.role ?? null;
 
   return (
     <WorkspaceContext.Provider
@@ -53,6 +69,9 @@ export function WorkspaceProvider({
         loading,
         error,
         reloadWorkspaces,
+        updateWorkspace,
+        currentMembership,
+        currentRole,
       }}
     >
       {children}
