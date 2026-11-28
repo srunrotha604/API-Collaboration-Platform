@@ -24,3 +24,5 @@ export type {
   WorkspaceOption,
   WorkspaceSwitcherProps,
 } from "./components/layout/WorkspaceSwitcher";
+export { ThemeProvider, useTheme } from "./providers/ThemeProvider";
+export type { Theme, ResolvedTheme } from "./providers/ThemeProvider";

@@ -66,13 +66,14 @@ function InlineForm({ placeholder, onSubmit, onCancel }: InlineFormProps) {
 const HTTP_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 interface NewRequestFormProps {
-  onSubmit: (name: string, method: HttpMethod) => Promise<void>;
+  onSubmit: (name: string, method: HttpMethod, url: string) => Promise<void>;
   onCancel: () => void;
 }
 
 function NewRequestForm({ onSubmit, onCancel }: NewRequestFormProps) {
   const [name, setName] = useState("");
   const [method, setMethod] = useState<HttpMethod>("GET");
+  const [url, setUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -81,17 +82,20 @@ function NewRequestForm({ onSubmit, onCancel }: NewRequestFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
+    const trimmedName = name.trim();
+    const trimmedUrl = url.trim();
+    if (!trimmedName || !trimmedUrl) return;
     setSaving(true);
     setError(null);
     try {
-      await onSubmit(trimmed, method);
+      await onSubmit(trimmedName, method, trimmedUrl);
     } catch {
       setError("Unable to create request. Please try again.");
       setSaving(false);
     }
   }
+
+  const canSubmit = name.trim() !== "" && url.trim() !== "";
 
   return (
     <div className="ce__new-request-form">
@@ -118,8 +122,17 @@ function NewRequestForm({ onSubmit, onCancel }: NewRequestFormProps) {
             disabled={saving}
           />
         </div>
+        <input
+          className="ce__inline-input ce__new-request-url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+          placeholder="https://api.example.com/endpoint"
+          maxLength={4000}
+          disabled={saving}
+        />
         <div className="ce__new-request-actions">
-          <button type="submit" className="ce__inline-save" disabled={saving || !name.trim()}>
+          <button type="submit" className="ce__inline-save" disabled={saving || !canSubmit}>
             {saving ? "Creating…" : "Create"}
           </button>
           <button type="button" className="ce__inline-cancel" onClick={onCancel} disabled={saving}>
@@ -245,7 +258,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
     await loadRequests({ type: "folder", collectionId: folder.collectionId, folderId: folder.id });
   }
 
-  async function handleCreateRequest(name: string, method: HttpMethod) {
+  async function handleCreateRequest(name: string, method: HttpMethod, url: string) {
     const collectionId = selectedFolder?.collectionId ?? selectedCollection;
     if (!collectionId) return;
 
@@ -254,7 +267,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
     const created = await requestService.create(workspaceId, collectionId, {
       name,
       method,
-      url: "",
+      url,
       folderId,
       isDeprecated: false,
     });
@@ -398,7 +411,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
             {creatingRequest && (
               <NewRequestForm
-                onSubmit={handleCreateRequest}
+                onSubmit={(name, method, url) => handleCreateRequest(name, method, url)}
                 onCancel={() => setCreatingRequest(false)}
               />
             )}
@@ -415,12 +428,21 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
       {/* ── Editor pane ── */}
       <div className="ce-workspace__main">
-        <RequestEditor
-          request={selectedRequest}
-          onSend={async (data) => {
-            console.log("Request configuration:", data);
-          }}
-        />
+        {selectedRequest ? (
+          <RequestEditor
+            workspaceId={workspaceId}
+            collectionId={selectedRequest.collectionId}
+            requestId={selectedRequest.id}
+          />
+        ) : (
+          <div className="re">
+            <div className="re__empty">
+              <span className="re__empty-icon">⚡</span>
+              <p className="re__empty-text">No request selected</p>
+              <p className="re__empty-hint">Pick a request from the explorer to open it here.</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

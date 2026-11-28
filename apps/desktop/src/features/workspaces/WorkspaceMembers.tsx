@@ -50,31 +50,51 @@ export function WorkspaceMembers({
   }, [workspaceId]);
 
   if (loading) {
-    return <p>Loading team members...</p>;
+    return (
+      <section className="workspace-members">
+        <h2 className="workspace-members__heading">Team members</h2>
+        <p className="workspace-members__empty">Loading…</p>
+      </section>
+    );
   }
 
   if (error) {
-    return <p>Failed to load members: {error}</p>;
+    return (
+      <section className="workspace-members">
+        <h2 className="workspace-members__heading">Team members</h2>
+        <p className="workspace-members__error">Failed to load members: {error}</p>
+      </section>
+    );
   }
 
   return (
     <section className="workspace-members">
-      <h2>Team members ({members.length})</h2>
+      <h2 className="workspace-members__heading">
+        Team members
+        <span className="workspace-members__count">{members.length}</span>
+      </h2>
 
       {members.length === 0 ? (
-        <p>No members found.</p>
+        <p className="workspace-members__empty">No members yet.</p>
       ) : (
         <div className="workspace-members__list">
-          {members.map((member) => (
-            <div key={member.userId} className="workspace-members__item">
-              <div>
-                <strong>{member.displayName}</strong>
-                <p>{member.email}</p>
+          {members.map((member) => {
+            const initials = member.displayName
+              ? member.displayName.slice(0, 2).toUpperCase()
+              : member.email.slice(0, 2).toUpperCase();
+            return (
+              <div key={member.userId} className="workspace-members__item">
+                <div className="workspace-members__avatar">{initials}</div>
+                <div className="workspace-members__info">
+                  <strong>{member.displayName ?? member.email}</strong>
+                  <p>{member.email}</p>
+                </div>
+                <span className={`workspace-members__role workspace-members__role--${member.role.toLowerCase()}`}>
+                  {member.role}
+                </span>
               </div>
-
-              <span>{member.role}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

@@ -1,39 +1,100 @@
 .apihub-sidebar {
   padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .apihub-sidebar__brand {
-  padding: 0 8px;
-  margin-bottom: 32px;
-  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  margin-bottom: 28px;
+  font-size: 18px;
   font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.3px;
+}
+
+.apihub-sidebar__logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+  border-radius: 8px;
+  color: #fff;
+  flex-shrink: 0;
 }
 
 .apihub-sidebar__navigation {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .apihub-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: #94a3b8;
   text-align: left;
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.apihub-sidebar__item-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .apihub-sidebar__item:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
 }
 
 .apihub-sidebar__item--active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: rgba(99, 102, 241, 0.2);
+  color: #a5b4fc;
   font-weight: 600;
+}
+
+.apihub-sidebar__item--active .apihub-sidebar__item-icon {
+  opacity: 1;
+  color: #818cf8;
+}
+
+html.light {
+  & .apihub-sidebar__brand {
+    color: #0f172a;
+  }
+
+  & .apihub-sidebar__item {
+    color: #64748b;
+  }
+
+  & .apihub-sidebar__item:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: #0f172a;
+  }
+
+  & .apihub-sidebar__item--active {
+    background: rgba(99, 102, 241, 0.1);
+    color: #4f46e5;
+  }
+
+  & .apihub-sidebar__item--active .apihub-sidebar__item-icon {
+    color: #6366f1;
+  }
 }

@@ -16,6 +16,7 @@ interface WorkspaceContextValue {
   error: string | null;
   reloadWorkspaces: () => Promise<void>;
   updateWorkspace: (workspace: Workspace) => void;
+  members: WorkspaceMemberListItem[];
   currentMembership: WorkspaceMemberListItem | null;
   currentRole: WorkspaceMemberListItem["role"] | null;
 }
@@ -70,6 +71,7 @@ export function WorkspaceProvider({
         error,
         reloadWorkspaces,
         updateWorkspace,
+        members,
         currentMembership,
         currentRole,
       }}

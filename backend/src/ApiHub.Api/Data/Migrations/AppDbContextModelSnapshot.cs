@@ -1243,11 +1243,13 @@ namespace ApiHub.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", null)
+                    b.HasOne("ApiHub.Api.Modules.Identity.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ApiHub.Api.Modules.Environments.Models.EnvironmentVariable", b =>

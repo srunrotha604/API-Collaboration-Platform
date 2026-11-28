@@ -29,3 +29,4 @@ export const workspaceMemberService = api.workspaceMemberService;
 export const workspaceInvitationService = api.workspaceInvitationService;
 export const collectionService = api.collectionService;
 export const requestService = api.requestService;
+export const requestExecutionService = api.requestExecutionService;

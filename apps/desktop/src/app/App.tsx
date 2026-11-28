@@ -4,10 +4,12 @@ import {
   AuthLoading,
   type WorkspaceSection,
 } from "@apihub/ui";
+import type { AuthPage } from "@apihub/ui";
 
 import type { WorkspaceListItem, WorkspaceMemberListItem } from "@apihub/api-client";
 import { useAuth } from "./providers/AuthProvider";
 import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
+import { LandingPage } from "../features/landing/LandingPage";
 import { Sidebar } from "../components/layout/Sidebar";
 import { Header } from "../components/layout/Header";
 import { WorkspacePage } from "../features/workspace/WorkspacePage";
@@ -19,6 +21,9 @@ import { workspaceService, workspaceMemberService } from "../lib/api";
 
 export default function App() {
   const { user, loading } = useAuth();
+
+  const [unauthView, setUnauthView] = useState<"landing" | "auth">("landing");
+  const [authInitialPage, setAuthInitialPage] = useState<AuthPage>("login");
 
   const [activeSection, setActiveSection] =
     useState<WorkspaceSection>("overview");
@@ -129,7 +134,26 @@ export default function App() {
   }
 
   if (!user) {
-    return <DesktopAuthScreen />;
+    if (unauthView === "landing") {
+      return (
+        <LandingPage
+          onGetStarted={() => {
+            setAuthInitialPage("register");
+            setUnauthView("auth");
+          }}
+          onSignIn={() => {
+            setAuthInitialPage("login");
+            setUnauthView("auth");
+          }}
+        />
+      );
+    }
+    return (
+      <DesktopAuthScreen
+        initialPage={authInitialPage}
+        onBack={() => setUnauthView("landing")}
+      />
+    );
   }
 
   if (pendingInvitationToken) {

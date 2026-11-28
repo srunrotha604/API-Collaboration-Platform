@@ -25,6 +25,15 @@ export interface ApiRequestListItem {
   updatedAt: string;
 }
 
+export interface ApiRequestFormDataItem {
+  key: string;
+  value: string | null;
+  type: string;
+  fileId: string | null;
+  fileName: string | null;
+  contentType: string | null;
+}
+
 export interface ApiRequest {
   id: string;
   collectionId: string;
@@ -37,6 +46,11 @@ export interface ApiRequest {
   queryParams: Record<string, string>;
   body: string | null;
   bodyType: RequestBodyType | null;
+  formData: ApiRequestFormDataItem[];
+  summary: string | null;
+  documentation: string | null;
+  isDeprecated: boolean;
+  deprecationMessage: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;

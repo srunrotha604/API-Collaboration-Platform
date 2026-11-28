@@ -1,5 +1,6 @@
 import type { ApiClient } from "../client";
-import type { ApiRequestListItem, HttpMethod } from "@apihub/types";
+import type { ApiRequest, ApiRequestListItem, HttpMethod } from "@apihub/types";
+import type { UpdateApiRequestRequest } from "./request-update.types";
 
 export interface CreateRequestRequest {
   name: string;
@@ -28,6 +29,24 @@ export class RequestService {
     return this.api.post<ApiRequestListItem>(
       `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests`,
       data,
+    );
+  }
+
+  getById(workspaceId: string, collectionId: string, requestId: string) {
+    return this.api.get<ApiRequest>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}`,
+    );
+  }
+
+  update(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string,
+    body: UpdateApiRequestRequest,
+  ) {
+    return this.api.put<ApiRequest>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}`,
+      body,
     );
   }
 }

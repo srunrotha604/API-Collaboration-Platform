@@ -1,0 +1,206 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AppLayout,
+  WorkspaceSidebar,
+  WorkspaceSwitcher,
+  type WorkspaceSection,
+} from "@apihub/ui";
+import { useAuth } from "@/providers/AuthProvider";
+import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
+import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
+import { WebHeader } from "@/components/layout/WebHeader";
+import { workspaceService } from "@/lib/api";
+
+// ── Create workspace modal ──────────────────────────────────
+
+function CreateWorkspaceModal({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (id: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const created = await workspaceService.create({ name: trimmed });
+      onCreated(created.id);
+    } catch {
+      setError("Failed to create workspace.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 500,
+      background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+    }}>
+      <div style={{
+        background: "var(--modal-bg, #fff)", borderRadius: "16px", padding: "32px",
+        width: "100%", maxWidth: "420px", boxShadow: "0 24px 64px rgba(0,0,0,0.25)",
+      }}>
+        <h2 style={{ margin: "0 0 20px", fontSize: "18px", fontWeight: 700 }}>New workspace</h2>
+        <form onSubmit={handleSubmit}>
+          <input
+            ref={inputRef}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+            placeholder="Workspace name"
+            maxLength={100}
+            disabled={saving}
+            style={{
+              width: "100%", padding: "10px 12px", borderRadius: "8px",
+              border: "1px solid #e2e8f0", fontSize: "14px", outline: "none",
+              background: "transparent", color: "inherit", boxSizing: "border-box",
+            }}
+          />
+          {error && <p style={{ color: "#dc2626", fontSize: "13px", margin: "8px 0 0" }}>{error}</p>}
+          <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
+            <button
+              type="submit"
+              disabled={saving || !name.trim()}
+              style={{
+                flex: 1, padding: "10px", background: "#6366f1", color: "#fff",
+                border: "none", borderRadius: "8px", fontSize: "14px", fontWeight: 600,
+                cursor: saving || !name.trim() ? "not-allowed" : "pointer", opacity: saving || !name.trim() ? 0.6 : 1,
+              }}
+            >
+              {saving ? "Creating…" : "Create"}
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={saving}
+              style={{
+                flex: 1, padding: "10px", background: "transparent", color: "#64748b",
+                border: "1px solid #e2e8f0", borderRadius: "8px", fontSize: "14px", cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── Workspace content ───────────────────────────────────────
+
+function WorkspaceContent({
+  section,
+  onCreateWorkspace,
+}: {
+  section: WorkspaceSection;
+  onCreateWorkspace: () => void;
+}) {
+  const { selectedWorkspace } = useWorkspace();
+
+  switch (section) {
+    case "overview":
+      return <WorkspaceOverview onCreateWorkspace={onCreateWorkspace} />;
+    case "collections":
+      return (
+        <div style={{ padding: "32px", color: "#64748b" }}>
+          {selectedWorkspace
+            ? <p>Collections for <strong>{selectedWorkspace.name}</strong> — coming soon.</p>
+            : <p>Select a workspace to view collections.</p>}
+        </div>
+      );
+    case "environments":
+      return <div style={{ padding: "32px", color: "#64748b" }}>Environments — coming soon.</div>;
+    case "history":
+      return <div style={{ padding: "32px", color: "#64748b" }}>History — coming soon.</div>;
+    case "members":
+      return <div style={{ padding: "32px", color: "#64748b" }}>Members — coming soon.</div>;
+    case "invitations":
+      return <div style={{ padding: "32px", color: "#64748b" }}>Invitations — coming soon.</div>;
+    case "settings":
+      return <div style={{ padding: "32px", color: "#64748b" }}>Settings — coming soon.</div>;
+    default:
+      return <WorkspaceOverview onCreateWorkspace={onCreateWorkspace} />;
+  }
+}
+
+// ── Inner shell (uses workspace context) ───────────────────
+
+function AppShell() {
+  const { workspaces, selectedWorkspaceId, setSelectedWorkspaceId, loading, reloadWorkspaces } = useWorkspace();
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
+  const [showCreate, setShowCreate] = useState(false);
+
+  return (
+    <>
+      <AppLayout
+        sidebar={
+          <>
+            <WorkspaceSwitcher
+              workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, slug: w.slug }))}
+              selectedWorkspaceId={selectedWorkspaceId ?? ""}
+              loading={loading}
+              onChange={setSelectedWorkspaceId}
+              onCreateWorkspace={() => setShowCreate(true)}
+            />
+            <WorkspaceSidebar
+              activeSection={activeSection}
+              onNavigate={setActiveSection}
+            />
+          </>
+        }
+        header={<WebHeader />}
+      >
+        <WorkspaceContent
+          section={activeSection}
+          onCreateWorkspace={() => setShowCreate(true)}
+        />
+      </AppLayout>
+
+      {showCreate && (
+        <CreateWorkspaceModal
+          onCreated={async (id) => {
+            setShowCreate(false);
+            await reloadWorkspaces();
+            setSelectedWorkspaceId(id);
+          }}
+          onCancel={() => setShowCreate(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// ── Page ────────────────────────────────────────────────────
+
+export default function WorkspacesPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (!user) router.replace("/login");
+  }, [user, router]);
+
+  if (!user) return null;
+
+  return (
+    <WorkspaceProvider>
+      <AppShell />
+    </WorkspaceProvider>
+  );
+}

@@ -20,7 +20,8 @@ public sealed class HttpRequestExecutionService(
     ApiRequestFileReader fileReader,
     ActiveEnvironmentService activeEnvironmentService,
     EnvironmentResolutionContextFactory environmentContextFactory,
-    RequestComponentResolver componentResolver)
+    RequestComponentResolver componentResolver,
+    ILogger<HttpRequestExecutionService> logger)
 {
     private const int MaxResponseBodyBytes = 5 * 1024 * 1024;
     private const int MaxRequestBodyBytes = 5 * 1024 * 1024;
@@ -526,39 +527,55 @@ public sealed class HttpRequestExecutionService(
         string userId,
         CancellationToken cancellationToken)
     {
-        var safeHeaders = result.ResponseHeaders
-            .Where(header =>
-                !SensitiveResponseHeaders.Contains(header.Key))
-            .ToDictionary(
-                header => header.Key,
-                header => header.Value);
-
-        var history = new RequestHistory
+        try
         {
-            Id = result.ExecutionId,
-            ApiRequestId = result.ApiRequestId,
-            UserId = userId,
-            Method = result.Method,
-            Url = originalUrl,
-            StatusCode = result.StatusCode,
-            DurationMs = result.DurationMs,
-            IsSuccessful = result.IsSuccessful,
-            ErrorMessage = result.ErrorMessage,
-            StartedAt = result.StartedAt,
-            CompletedAt = result.CompletedAt,
-            ReasonPhrase = result.ReasonPhrase,
-            ResponseHeadersJson = JsonSerializer.Serialize(safeHeaders),
-            ContentType = result.ContentType,
-            ResponseSizeBytes = result.ResponseSizeBytes,
-            ResponseBodyTruncated = result.ResponseBodyTruncated,
-            EnvironmentAuditJson = result.EnvironmentAudit is null
-                ? null
-                : JsonSerializer.Serialize(result.EnvironmentAudit)
-        };
+            var safeHeaders = result.ResponseHeaders
+                .Where(header =>
+                    !SensitiveResponseHeaders.Contains(header.Key))
+                .ToDictionary(
+                    header => header.Key,
+                    header => header.Value);
 
-        db.RequestHistories.Add(history);
+            // Detach any stale entry for this execution that a prior failed save left tracked.
+            var stale = db.ChangeTracker.Entries<RequestHistory>()
+                .FirstOrDefault(e => e.Entity.Id == result.ExecutionId);
+            if (stale is not null)
+                stale.State = EntityState.Detached;
 
-        await db.SaveChangesAsync(cancellationToken);
+            var history = new RequestHistory
+            {
+                Id = result.ExecutionId,
+                ApiRequestId = result.ApiRequestId,
+                UserId = userId,
+                Method = result.Method,
+                Url = originalUrl,
+                StatusCode = result.StatusCode,
+                DurationMs = result.DurationMs,
+                IsSuccessful = result.IsSuccessful,
+                ErrorMessage = result.ErrorMessage,
+                StartedAt = result.StartedAt,
+                CompletedAt = result.CompletedAt,
+                ReasonPhrase = result.ReasonPhrase,
+                ResponseHeadersJson = JsonSerializer.Serialize(safeHeaders),
+                ContentType = result.ContentType,
+                ResponseSizeBytes = result.ResponseSizeBytes,
+                ResponseBodyTruncated = result.ResponseBodyTruncated,
+                EnvironmentAuditJson = result.EnvironmentAudit is null
+                    ? null
+                    : JsonSerializer.Serialize(result.EnvironmentAudit)
+            };
+
+            db.RequestHistories.Add(history);
+
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // History saving is best-effort — a failure must never surface as a 500.
+            logger.LogWarning(ex,
+                "Failed to save request history for execution {ExecutionId}.",
+                result.ExecutionId);
+        }
     }
 
     private static void AddRequestHeaders(
