@@ -1,0 +1,311 @@
+.be {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Type selector row ───────────────────────────────────────────────────── */
+.be__type-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.be__type-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.be__type-select {
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #111827;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+
+.be__type-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+/* ── Body textarea ───────────────────────────────────────────────────────── */
+.be__textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-family: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #111827;
+  background: #f9fafb;
+  resize: vertical;
+  outline: none;
+  transition: border-color 150ms;
+  min-height: 200px;
+}
+
+.be__textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  background: #fff;
+}
+
+/* ── JSON editor ─────────────────────────────────────────────────────────── */
+.be__json-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.be__json-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.be__json-format-btn {
+  padding: 5px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms;
+}
+
+.be__json-format-btn:hover {
+  background: #f9fafb;
+  border-color: #9ca3af;
+}
+
+.be__textarea--error {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.15) !important;
+}
+
+.be__json-error {
+  font-size: 12px;
+  color: #ef4444;
+  font-family: ui-monospace, monospace;
+}
+
+/* ── None hint ───────────────────────────────────────────────────────────── */
+.be__none-hint {
+  font-size: 13px;
+  color: #9ca3af;
+  font-style: italic;
+  margin: 0;
+}
+
+/* ── Form data editor ────────────────────────────────────────────────────── */
+.be__form-data {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.be__form-data-header,
+.be__form-data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+}
+
+.be__form-data-header {
+  padding: 0 2px 4px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.be__fd-input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  color: #111827;
+  background: #fff;
+  outline: none;
+  transition: border-color 150ms;
+}
+
+.be__fd-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.be__fd-input::placeholder {
+  color: #9ca3af;
+}
+
+.be__fd-type-select {
+  padding: 7px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #374151;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+
+.be__fd-type-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.be__fd-file-placeholder {
+  font-size: 12px;
+  color: #9ca3af;
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.be__fd-remove-btn {
+  padding: 6px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms, color 150ms, border-color 150ms;
+  white-space: nowrap;
+}
+
+.be__fd-remove-btn:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.be__fd-add-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px dashed #d1d5db;
+  border-radius: 6px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+
+.be__fd-add-btn:hover {
+  background: #f9fafb;
+  border-color: #9ca3af;
+  color: #374151;
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+html.dark {
+  & .be__type-label {
+    color: #94a3b8;
+  }
+
+  & .be__type-select {
+    background: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  & .be__textarea {
+    background: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  & .be__textarea:focus {
+    background: #263348;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+  }
+
+  & .be__none-hint {
+    color: #64748b;
+  }
+
+  & .be__json-format-btn {
+    background: #1e293b;
+    color: #94a3b8;
+    border-color: #334155;
+  }
+
+  & .be__json-format-btn:hover {
+    background: #263348;
+    border-color: #475569;
+  }
+
+  & .be__json-error {
+    color: #f87171;
+  }
+
+  & .be__form-data-header {
+    border-bottom-color: #334155;
+    color: #64748b;
+  }
+
+  & .be__fd-input {
+    background: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  & .be__fd-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    background: #263348;
+  }
+
+  & .be__fd-input::placeholder {
+    color: #64748b;
+  }
+
+  & .be__fd-type-select {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #334155;
+  }
+
+  & .be__fd-remove-btn {
+    border-color: #334155;
+    color: #64748b;
+  }
+
+  & .be__fd-remove-btn:hover {
+    background: rgba(185, 28, 28, 0.15);
+    border-color: rgba(185, 28, 28, 0.3);
+    color: #fca5a5;
+  }
+
+  & .be__fd-add-btn {
+    border-color: #334155;
+    color: #64748b;
+  }
+
+  & .be__fd-add-btn:hover {
+    background: #1e293b;
+    border-color: #475569;
+    color: #94a3b8;
+  }
+}

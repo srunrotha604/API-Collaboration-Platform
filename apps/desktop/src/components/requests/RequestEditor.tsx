@@ -1,10 +1,15 @@
 import "./RequestEditor.css";
 import { useEffect, useState } from "react";
 import type { ApiRequest, HttpMethod } from "@apihub/types";
-import type { RequestExecutionResponse, UpdateApiRequestRequest } from "@apihub/api-client";
+import type { RequestExecutionResponse, UpdateApiRequestRequest, ApiRequestFormDataItem } from "@apihub/api-client";
 import { ApiError } from "@apihub/api-client";
 import { requestService, requestExecutionService } from "../../lib/api";
+import { buildRequestUrl } from "../../lib/request-url";
+import { supportsRequestBody, validateRequestConfiguration } from "../../lib/request-validation";
 import { ResponseViewer } from "./ResponseViewer";
+import { KeyValueEditor, type KeyValueItem } from "./KeyValueEditor";
+import { BodyEditor } from "./BodyEditor";
+import { RequestHistoryPanel } from "./RequestHistoryPanel";
 
 const METHODS: HttpMethod[] = [
   "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS",
@@ -18,14 +23,6 @@ interface Props {
   requestId: string;
 }
 
-function serializeHeaders(h: Record<string, string>) {
-  return Object.keys(h).length > 0 ? JSON.stringify(h, null, 2) : "{}";
-}
-
-function serializeQueryParams(q: Record<string, string>) {
-  return Object.keys(q).length > 0 ? JSON.stringify(q, null, 2) : "{}";
-}
-
 export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   const [request, setRequest] = useState<ApiRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,15 +31,15 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   // Editable fields
   const [method, setMethod] = useState<HttpMethod>("GET");
   const [url, setUrl] = useState("");
-  const [headers, setHeaders] = useState("{}");
-  const [queryParams, setQueryParams] = useState("{}");
+  const [headers, setHeaders] = useState<KeyValueItem[]>([]);
+  const [queryParams, setQueryParams] = useState<KeyValueItem[]>([]);
+  const [bodyType, setBodyType] = useState<string | null>("none");
   const [body, setBody] = useState("");
+  const [formData, setFormData] = useState<ApiRequestFormDataItem[]>([]);
 
   // Saved snapshots for dirty tracking
   const [savedMethod, setSavedMethod] = useState<HttpMethod>("GET");
   const [savedUrl, setSavedUrl] = useState("");
-  const [savedHeaders, setSavedHeaders] = useState("{}");
-  const [savedBody, setSavedBody] = useState("");
 
   const [activeTab, setActiveTab] = useState<EditorTab>("params");
 
@@ -58,11 +55,53 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   const [hasVersionConflict, setHasVersionConflict] = useState(false);
   const [serverRequest, setServerRequest] = useState<ApiRequest | null>(null);
 
+  // Unsaved warning
+  const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
+
+  // History
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+
+  const originalHeaders = JSON.stringify(
+    Object.entries(request?.headers ?? {}).sort()
+  );
+  const currentHeaders = JSON.stringify(
+    Object.entries(
+      Object.fromEntries(
+        headers
+          .filter((item) => item.enabled && item.key.trim())
+          .map((item) => [item.key.trim(), item.value])
+      )
+    ).sort()
+  );
+
+  const originalQueryParams = JSON.stringify(
+    Object.entries(request?.queryParams ?? {}).sort()
+  );
+  const currentQueryParams = JSON.stringify(
+    Object.entries(
+      Object.fromEntries(
+        queryParams
+          .filter((p) => p.enabled && p.key.trim())
+          .map((p) => [p.key.trim(), p.value])
+      )
+    ).sort()
+  );
+
+  const bodySupported = supportsRequestBody(method);
+  const configurationError = validateRequestConfiguration(method, bodyType, body);
+  const previewUrl = buildRequestUrl(url, queryParams);
+
+  const bodyIsDirty =
+    bodyType !== (request?.bodyType ?? "none") ||
+    body !== (request?.body ?? "") ||
+    JSON.stringify(formData) !== JSON.stringify(request?.formData ?? []);
+
   const isDirty =
     method !== savedMethod ||
     url !== savedUrl ||
-    headers !== savedHeaders ||
-    body !== savedBody;
+    originalHeaders !== currentHeaders ||
+    originalQueryParams !== currentQueryParams ||
+    bodyIsDirty;
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +116,7 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
       setSaveSuccess(false);
       setHasVersionConflict(false);
       setServerRequest(null);
+      setShowUnsavedWarning(false);
 
       try {
         const result = await requestService.getById(workspaceId, collectionId, requestId);
@@ -97,25 +137,48 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   }, [workspaceId, collectionId, requestId]);
 
   function applyRequest(r: ApiRequest) {
-    const h = serializeHeaders(r.headers);
-    const q = serializeQueryParams(r.queryParams);
-    const b = r.body ?? "";
     setRequest(r);
-    setMethod(r.method);    setSavedMethod(r.method);
-    setUrl(r.url);          setSavedUrl(r.url);
-    setHeaders(h);          setSavedHeaders(h);
-    setQueryParams(q);
-    setBody(b);             setSavedBody(b);
+    setMethod(r.method);  setSavedMethod(r.method);
+    setUrl(r.url);        setSavedUrl(r.url);
+    setHeaders(
+      Object.entries(r.headers ?? {}).map(([key, value]) => ({
+        id: crypto.randomUUID(),
+        key,
+        value,
+        enabled: true,
+      }))
+    );
+    setQueryParams(
+      Object.entries(r.queryParams ?? {}).map(([key, value]) => ({
+        id: crypto.randomUUID(),
+        key,
+        value,
+        enabled: true,
+      }))
+    );
+    setBodyType(r.bodyType ?? "none");
+    setBody(r.body ?? "");
+    setFormData(r.formData ?? []);
     setActiveTab("params");
+    setShowUnsavedWarning(false);
   }
 
   async function handleSend() {
+    if (!request || sending) return;
+
+    if (isDirty) {
+      setShowUnsavedWarning(true);
+      return;
+    }
+
+    setShowUnsavedWarning(false);
     setSending(true);
     setSendError(null);
     setResponse(null);
     try {
       const res = await requestExecutionService.execute(workspaceId, collectionId, requestId);
       setResponse(res);
+      setHistoryRefreshKey((k) => k + 1);
     } catch {
       setSendError("Request execution failed.");
     } finally {
@@ -126,43 +189,35 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   async function handleSave() {
     if (!request || !isDirty || isSaving) return;
 
+    if (configurationError) {
+      setSaveError(configurationError);
+      return;
+    }
+
     setIsSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
     setHasVersionConflict(false);
     setServerRequest(null);
 
-    let parsedHeaders: Record<string, string>;
-    let parsedQueryParams: Record<string, string>;
-
-    try {
-      const h = JSON.parse(headers);
-      if (h === null || typeof h !== "object" || Array.isArray(h)) {
-        throw new Error("Headers must be a JSON object.");
-      }
-      parsedHeaders = h as Record<string, string>;
-
-      const q = JSON.parse(queryParams);
-      if (q === null || typeof q !== "object" || Array.isArray(q)) {
-        throw new Error("Query parameters must be a JSON object.");
-      }
-      parsedQueryParams = q as Record<string, string>;
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Invalid JSON.");
-      setIsSaving(false);
-      return;
-    }
-
     const payload: UpdateApiRequestRequest = {
       name: request.name,
       description: request.description ?? null,
       method,
       url,
-      headers: parsedHeaders,
-      queryParams: parsedQueryParams,
-      body: body || null,
-      bodyType: request.bodyType ?? null,
-      formData: request.formData ?? null,
+      headers: Object.fromEntries(
+        headers
+          .filter((item) => item.enabled && item.key.trim())
+          .map((item) => [item.key.trim(), item.value])
+      ),
+      queryParams: Object.fromEntries(
+        queryParams
+          .filter((p) => p.enabled && p.key.trim())
+          .map((p) => [p.key.trim(), p.value])
+      ),
+      bodyType,
+      body: bodyType === "none" ? null : body,
+      formData: bodyType === "form-data" ? formData : null,
       folderId: request.folderId ?? null,
       summary: request.summary ?? null,
       documentation: request.documentation ?? null,
@@ -262,7 +317,7 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
           type="button"
           className={`re__save-btn${isDirty ? " re__save-btn--dirty" : ""}`}
           onClick={() => void handleSave()}
-          disabled={!isDirty || isSaving}
+          disabled={!isDirty || isSaving || Boolean(configurationError)}
         >
           {isSaving ? "Saving…" : "Save"}
         </button>
@@ -271,10 +326,16 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
           type="button"
           className="re__send-btn"
           onClick={() => void handleSend()}
-          disabled={sending}
+          disabled={sending || isLoading || !request}
         >
           {sending ? "Sending…" : "Send"}
         </button>
+      </div>
+
+      {/* Resolved URL preview */}
+      <div className="re__url-preview">
+        <span className="re__url-preview-label">Resolved URL</span>
+        <code className="re__url-preview-value">{previewUrl}</code>
       </div>
 
       {/* Tabs */}
@@ -326,41 +387,91 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
           </button>
         </div>
       )}
+      {configurationError && (
+        <div className="re__error" role="alert">⚠ {configurationError}</div>
+      )}
       {saveSuccess && !isDirty && (
         <div className="re__success" role="status">✓ Saved.</div>
       )}
+      {showUnsavedWarning && (
+        <div className="re__unsaved-warning" role="alert">
+          <p>You have unsaved changes. Save your request before executing it.</p>
+          <div className="re__unsaved-warning-actions">
+            <button
+              type="button"
+              className="re__unsaved-warning-btn re__unsaved-warning-btn--dismiss"
+              onClick={() => setShowUnsavedWarning(false)}
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              className="re__unsaved-warning-btn re__unsaved-warning-btn--save"
+              onClick={() => void handleSave()}
+              disabled={isSaving}
+            >
+              {isSaving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Scrollable content area */}
+      <div className="re__scroll">
 
       {/* Request panel */}
       <div className={`re__panel${response ? " re__panel--split" : ""}`}>
         {activeTab === "params" && (
-          <p className="re__placeholder">Query parameter editor coming in the next step.</p>
+          <KeyValueEditor
+            value={queryParams}
+            onChange={setQueryParams}
+            keyPlaceholder="Parameter"
+            valuePlaceholder="Value"
+            addLabel="Add parameter"
+          />
         )}
 
         {activeTab === "headers" && (
-          <textarea
-            className="re__textarea"
+          <KeyValueEditor
             value={headers}
-            onChange={(e) => setHeaders(e.target.value)}
-            placeholder={'{\n  "Content-Type": "application/json"\n}'}
-            rows={10}
-            spellCheck={false}
+            onChange={setHeaders}
+            keyPlaceholder="Header"
+            valuePlaceholder="Value"
+            addLabel="Add header"
           />
         )}
 
         {activeTab === "body" && (
-          <textarea
-            className="re__textarea"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={'{\n  "key": "value"\n}'}
-            rows={14}
-            spellCheck={false}
-          />
+          bodySupported ? (
+            <BodyEditor
+              bodyType={bodyType}
+              body={body}
+              formData={formData}
+              onBodyTypeChange={setBodyType}
+              onBodyChange={setBody}
+              onFormDataChange={setFormData}
+            />
+          ) : (
+            <p className="re__notice">
+              {method} requests are configured without a request body.
+              Select another HTTP method to edit the body.
+            </p>
+          )
         )}
       </div>
 
       {/* Response */}
       <ResponseViewer response={response} />
+
+      {/* Execution history */}
+      <RequestHistoryPanel
+        workspaceId={workspaceId}
+        collectionId={collectionId}
+        requestId={requestId}
+        refreshKey={historyRefreshKey}
+      />
+
+      </div> {/* end re__scroll */}
     </div>
   );
 }

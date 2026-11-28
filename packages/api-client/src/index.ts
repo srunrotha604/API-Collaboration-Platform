@@ -5,3 +5,5 @@ export * from "./auth";
 export * from "./create-api-client";
 export * from "./workspaces";
 export * from "./collections";
+export * from "./requests/request-history.types";
+export * from "./requests/request-history.service";
