@@ -4,6 +4,7 @@ import { WorkspaceSettings } from "../workspaces/WorkspaceSettings";
 import { WorkspaceMemberManagement } from "../workspaces/WorkspaceMemberManagement";
 import { WorkspaceInvitations } from "../workspaces/WorkspaceInvitations";
 import { CollectionExplorer } from "../../components/collections/CollectionExplorer";
+import { EnvironmentManager } from "../../components/environments/EnvironmentManager";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
 
 interface WorkspacePageProps {
@@ -25,7 +26,11 @@ export function WorkspacePage({ section }: WorkspacePageProps) {
       );
 
     case "environments":
-      return <div>Environments coming soon</div>;
+      return selectedWorkspace ? (
+        <EnvironmentManager workspaceId={selectedWorkspace.id} />
+      ) : (
+        <div>Select a workspace to manage environments.</div>
+      );
 
     case "history":
       return <div>History coming soon</div>;

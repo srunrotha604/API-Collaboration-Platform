@@ -1,6 +1,16 @@
 import "./RequestHistoryPanel.css";
 import { useCallback, useEffect, useState } from "react";
 import { requestHistoryService } from "../../lib/api";
+import { formatDuration, formatDateTime, timeAgo, getHttpStatusLabel } from "@apihub/utils";
+import { HistoryComparisonView } from "./HistoryComparisonView";
+import {
+  downloadHistoryFile,
+  exportHistoryCsv,
+  exportHistoryJson,
+} from "../../lib/history-export";
+import { HistoryTimeline } from "./HistoryTimeline";
+import { HistoryDurationChart } from "./HistoryDurationChart";
+import { SlowRequestPanel } from "./SlowRequestPanel";
 import type {
   RequestHistoryResponse,
   PagedResponse,
@@ -29,6 +39,13 @@ export function RequestHistoryPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [selectedForComparison, setSelectedForComparison] = useState<string[]>([]);
+  const [showComparison, setShowComparison] = useState(false);
   const [filters, setFilters] = useState<RequestHistoryQuery>({
     method: "",
     statusCode: undefined,
@@ -76,6 +93,93 @@ export function RequestHistoryPanel({
     setExpandedId((current) => (current === id ? null : id));
   }
 
+  async function handleDelete(historyId: string) {
+    const confirmed = window.confirm("Delete this execution history entry?");
+    if (!confirmed) return;
+
+    setDeletingId(historyId);
+    setActionError(null);
+
+    try {
+      await requestHistoryService.deleteOne(workspaceId, collectionId, requestId, historyId);
+
+      if (history?.items.length === 1 && page > 1) {
+        setPage((current) => current - 1);
+      } else {
+        await loadHistory();
+      }
+
+      setExpandedId(null);
+      setSelectedForComparison((current) => current.filter((id) => id !== historyId));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete history entry.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  function toggleComparisonSelection(historyId: string) {
+    setSelectedForComparison((current) => {
+      if (current.includes(historyId)) {
+        return current.filter((id) => id !== historyId);
+      }
+      if (current.length >= 2) {
+        return [current[1], historyId];
+      }
+      return [...current, historyId];
+    });
+    setShowComparison(false);
+  }
+
+  async function handleClearHistory() {
+    setClearing(true);
+    setActionError(null);
+
+    try {
+      await requestHistoryService.clear(workspaceId, collectionId, requestId);
+      setPage(1);
+      setExpandedId(null);
+      setConfirmClear(false);
+      await loadHistory();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to clear history.");
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  async function handleExportJson() {
+    if (!history?.items.length) return;
+    try {
+      const path = await downloadHistoryFile(
+        exportHistoryJson(history.items),
+        `apihub-history-${requestId}.json`,
+        "application/json"
+      );
+      setExportMessage(`Saved: ${path}`);
+      setTimeout(() => setExportMessage(null), 4000);
+    } catch (err) {
+      setExportMessage(err instanceof Error ? err.message : "Export failed.");
+      setTimeout(() => setExportMessage(null), 4000);
+    }
+  }
+
+  async function handleExportCsv() {
+    if (!history?.items.length) return;
+    try {
+      const path = await downloadHistoryFile(
+        exportHistoryCsv(history.items),
+        `apihub-history-${requestId}.csv`,
+        "text/csv"
+      );
+      setExportMessage(`Saved: ${path}`);
+      setTimeout(() => setExportMessage(null), 4000);
+    } catch (err) {
+      setExportMessage(err instanceof Error ? err.message : "Export failed.");
+      setTimeout(() => setExportMessage(null), 4000);
+    }
+  }
+
   return (
     <section className="rhp">
       <div className="rhp__header">
@@ -83,15 +187,41 @@ export function RequestHistoryPanel({
           <h3 className="rhp__title">Execution History</h3>
           <span className="rhp__count">{history?.totalCount ?? 0} executions</span>
         </div>
-        <button
-          type="button"
-          className="rhp__refresh-btn"
-          onClick={() => void loadHistory()}
-          disabled={loading}
-        >
-          Refresh
-        </button>
+        <div style={{ display: "flex", gap: "8px" }}>
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            disabled={clearing || loading || !history || history.totalCount === 0}
+          >
+            Clear history
+          </button>
+          <button
+            type="button"
+            className="rhp__refresh-btn"
+            onClick={() => void loadHistory()}
+            disabled={loading}
+          >
+            Refresh
+          </button>
+        </div>
       </div>
+
+      {confirmClear && (
+        <div className="history-clear-confirm">
+          <p>
+            Are you sure you want to delete all execution history for this request?
+            This action cannot be undone.
+          </p>
+          <button type="button" onClick={() => void handleClearHistory()} disabled={clearing}>
+            {clearing ? "Clearing..." : "Confirm clear"}
+          </button>
+          <button type="button" onClick={() => setConfirmClear(false)} disabled={clearing}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {actionError && <p className="history-error">{actionError}</p>}
 
       <div className="history-filters">
         <select
@@ -169,6 +299,45 @@ export function RequestHistoryPanel({
         </button>
       </div>
 
+      {(() => {
+        const selectedEntries = history?.items.filter((item) =>
+          selectedForComparison.includes(item.id)
+        ) ?? [];
+
+        return (
+          <>
+            <div className="history-compare-toolbar">
+              <button
+                type="button"
+                disabled={selectedEntries.length !== 2}
+                onClick={() => setShowComparison(true)}
+              >
+                Compare selected ({selectedForComparison.length}/2)
+              </button>
+              {selectedForComparison.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedForComparison([]);
+                    setShowComparison(false);
+                  }}
+                >
+                  Clear selection
+                </button>
+              )}
+            </div>
+
+            {showComparison && selectedEntries.length === 2 && (
+              <HistoryComparisonView
+                older={selectedEntries[0]}
+                newer={selectedEntries[1]}
+                onClose={() => setShowComparison(false)}
+              />
+            )}
+          </>
+        );
+      })()}
+
       {statistics && (
         <div className="history-statistics">
           <div className="history-stat-card">
@@ -222,6 +391,10 @@ export function RequestHistoryPanel({
         </details>
       )}
 
+      <HistoryTimeline items={history?.items ?? []} />
+      <HistoryDurationChart items={history?.items ?? []} />
+      <SlowRequestPanel items={history?.items ?? []} />
+
       {loading && <p className="rhp__message">Loading history…</p>}
 
       {error && <p className="rhp__error">{error}</p>}
@@ -238,8 +411,32 @@ export function RequestHistoryPanel({
           item={item}
           expanded={expandedId === item.id}
           onToggle={() => toggleExpanded(item.id)}
+          onDelete={() => void handleDelete(item.id)}
+          deleting={deletingId === item.id}
+          selectedForComparison={selectedForComparison.includes(item.id)}
+          onCompareSelect={() => toggleComparisonSelection(item.id)}
         />
       ))}
+
+      <div className="history-export-actions">
+        <button
+          type="button"
+          disabled={!history?.items.length}
+          onClick={() => void handleExportJson()}
+        >
+          Export JSON
+        </button>
+        <button
+          type="button"
+          disabled={!history?.items.length}
+          onClick={() => void handleExportCsv()}
+        >
+          Export CSV
+        </button>
+        {exportMessage && (
+          <span className="history-export-message">{exportMessage}</span>
+        )}
+      </div>
 
       {history && history.totalPages > 1 && (
         <div className="rhp__pagination">
@@ -272,22 +469,39 @@ interface HistoryItemProps {
   item: RequestHistoryResponse;
   expanded: boolean;
   onToggle: () => void;
+  onDelete: () => void;
+  deleting: boolean;
+  selectedForComparison: boolean;
+  onCompareSelect: () => void;
 }
 
-function HistoryItem({ item, expanded, onToggle }: HistoryItemProps) {
+function HistoryItem({ item, expanded, onToggle, onDelete, deleting, selectedForComparison, onCompareSelect }: HistoryItemProps) {
   return (
     <article className="rhp__item">
       <button type="button" className="rhp__item-summary" onClick={onToggle}>
         <div className="rhp__item-main">
-          <span className={`rhp__status ${item.isSuccessful ? "rhp__status--ok" : "rhp__status--err"}`}>
-            {item.statusCode ?? "Error"}
+          <span
+            className={`history-status ${
+              item.statusCode === null
+                ? "no-response"
+                : item.statusCode >= 200 && item.statusCode < 300
+                  ? "success"
+                  : item.statusCode >= 400
+                    ? "failure"
+                    : "other"
+            }`}
+          >
+            {item.statusCode ?? "ERR"}
+          </span>
+          <span className="history-status-label">
+            {getHttpStatusLabel(item.statusCode)}
           </span>
           <span className="rhp__method">{item.method}</span>
           <span className="rhp__url">{item.url}</span>
         </div>
         <div className="rhp__item-meta">
-          <span>{item.durationMs} ms</span>
-          <span>{new Date(item.startedAt).toLocaleString()}</span>
+          <span>{formatDuration(item.durationMs)}</span>
+          <span title={formatDateTime(item.startedAt)}>{timeAgo(item.startedAt)}</span>
           <span className="rhp__toggle-icon">{expanded ? "−" : "+"}</span>
         </div>
       </button>
@@ -313,7 +527,7 @@ function HistoryItem({ item, expanded, onToggle }: HistoryItemProps) {
             </div>
             <div>
               <span>Duration</span>
-              <strong>{item.durationMs} ms</strong>
+              <strong>{formatDuration(item.durationMs)}</strong>
             </div>
             <div>
               <span>Response size</span>
@@ -344,6 +558,26 @@ function HistoryItem({ item, expanded, onToggle }: HistoryItemProps) {
             Historical response bodies and request details are not
             currently exposed by the backend.
           </p>
+
+          <div className="history-item-actions">
+            <label className="history-compare-select">
+              <input
+                type="checkbox"
+                checked={selectedForComparison}
+                onChange={onCompareSelect}
+              />
+              Select for comparison
+            </label>
+
+            <button
+              type="button"
+              className="history-delete-button"
+              onClick={onDelete}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete execution"}
+            </button>
+          </div>
         </div>
       )}
     </article>

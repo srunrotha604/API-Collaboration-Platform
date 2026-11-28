@@ -4,8 +4,9 @@ import { AuthSession } from "./auth/auth-session";
 import { TokenManager } from "./auth/token-manager";
 import type { TokensUpdatedCallback } from "./auth/token-manager";
 import { WorkspaceService, WorkspaceMemberService, WorkspaceInvitationService } from "./workspaces";
-import { CollectionService, RequestService, RequestExecutionService } from "./collections";
+import { CollectionService, RequestService, RequestExecutionService, CollectionAnalyticsService } from "./collections";
 import { RequestHistoryService } from "./requests/request-history.service";
+import { EnvironmentService, EnvironmentVariableService } from "./environments";
 
 export interface CreateApiClientOptions {
   baseUrl: string;
@@ -48,6 +49,9 @@ export function createApiClient({
   const requestService = new RequestService(authenticatedClient);
   const requestExecutionService = new RequestExecutionService(authenticatedClient);
   const requestHistoryService = new RequestHistoryService(authenticatedClient);
+  const collectionAnalyticsService = new CollectionAnalyticsService(authenticatedClient);
+  const environmentService = new EnvironmentService(authenticatedClient);
+  const environmentVariableService = new EnvironmentVariableService(authenticatedClient);
 
   return {
     publicClient,
@@ -62,5 +66,8 @@ export function createApiClient({
     requestService,
     requestExecutionService,
     requestHistoryService,
+    collectionAnalyticsService,
+    environmentService,
+    environmentVariableService,
   };
 }

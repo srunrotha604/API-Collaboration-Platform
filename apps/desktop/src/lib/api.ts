@@ -31,3 +31,6 @@ export const collectionService = api.collectionService;
 export const requestService = api.requestService;
 export const requestExecutionService = api.requestExecutionService;
 export const requestHistoryService = api.requestHistoryService;
+export const collectionAnalyticsService = api.collectionAnalyticsService;
+export const environmentService = api.environmentService;
+export const environmentVariableService = api.environmentVariableService;

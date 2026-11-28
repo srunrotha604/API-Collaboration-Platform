@@ -1,0 +1,407 @@
+.cad {
+  padding: 20px 24px;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────── */
+.cad__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.cad__title {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.cad__subtitle {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.cad__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cad__date-input {
+  padding: 7px 9px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font-size: 12px;
+}
+
+.cad__btn {
+  padding: 7px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.cad__btn:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.cad__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Loading / Error ─────────────────────────────────────────────────────── */
+.cad__loading {
+  font-size: 13px;
+  color: #9ca3af;
+  padding: 32px 0;
+  text-align: center;
+}
+
+.cad__error {
+  font-size: 13px;
+  color: #ef4444;
+  padding: 12px;
+  background: #fef2f2;
+  border-radius: 7px;
+  margin-bottom: 16px;
+}
+
+/* ── Stat cards ──────────────────────────────────────────────────────────── */
+.cad__stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cad__stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.cad__stat-label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.cad__stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1;
+}
+
+.cad__stat-value--green {
+  color: #15803d;
+}
+
+.cad__stat-value--red {
+  color: #b91c1c;
+}
+
+/* ── Health badge ────────────────────────────────────────────────────────── */
+.cad__health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cad__health-badge--Excellent {
+  background: rgba(74, 222, 128, 0.12);
+  color: #15803d;
+}
+
+.cad__health-badge--Good {
+  background: rgba(96, 165, 250, 0.12);
+  color: #1d4ed8;
+}
+
+.cad__health-badge--Warning {
+  background: rgba(250, 204, 21, 0.12);
+  color: #92400e;
+}
+
+.cad__health-badge--Critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #b91c1c;
+}
+
+.cad__health-badge--NoData {
+  background: rgba(156, 163, 175, 0.12);
+  color: #6b7280;
+}
+
+/* ── Section ─────────────────────────────────────────────────────────────── */
+.cad__section {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.cad__section-title {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+/* ── Distribution ────────────────────────────────────────────────────────── */
+.cad__dist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.cad__dist-label {
+  min-width: 60px;
+  color: #374151;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+
+.cad__dist-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #f1f5f9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.cad__dist-bar-fill {
+  height: 100%;
+  background: #6366f1;
+  border-radius: 4px;
+  transition: width 400ms ease;
+}
+
+.cad__dist-count {
+  min-width: 36px;
+  text-align: right;
+  color: #6b7280;
+}
+
+/* ── Request table ───────────────────────────────────────────────────────── */
+.cad__table-wrapper {
+  overflow-x: auto;
+}
+
+.cad__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cad__table th,
+.cad__table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.cad__table th {
+  font-weight: 600;
+  color: #374151;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom-color: #e5e7eb;
+}
+
+.cad__table tr:last-child td {
+  border-bottom: none;
+}
+
+/* ── Health score cell ────────────────────────────────────────────────────── */
+.cad__health-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.cad__health-score--Excellent {
+  color: #15803d;
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.cad__health-score--Good {
+  color: #1d4ed8;
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.cad__health-score--Warning {
+  color: #92400e;
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.cad__health-score--Critical {
+  color: #b91c1c;
+  background: rgba(248, 113, 113, 0.1);
+}
+
+/* ── Latency percentile cards ────────────────────────────────────────────── */
+.cad__percentile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.cad__percentile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.cad__percentile-label {
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cad__percentile-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #374151;
+}
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.cad__empty {
+  font-size: 13px;
+  color: #9ca3af;
+  padding: 20px 0 8px;
+  text-align: center;
+}
+
+/* ── Method badge ────────────────────────────────────────────────────────── */
+.cad__method {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #374151;
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+html.dark {
+  & .cad__title {
+    color: #f1f5f9;
+  }
+
+  & .cad__subtitle {
+    color: #64748b;
+  }
+
+  & .cad__date-input {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  & .cad__btn {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  & .cad__btn:hover:not(:disabled) {
+    background: #263348;
+  }
+
+  & .cad__stat-card {
+    border-color: #334155;
+  }
+
+  & .cad__stat-label {
+    color: #64748b;
+  }
+
+  & .cad__stat-value {
+    color: #f1f5f9;
+  }
+
+  & .cad__section {
+    border-color: #334155;
+  }
+
+  & .cad__section-title {
+    color: #f1f5f9;
+  }
+
+  & .cad__dist-label {
+    color: #cbd5e1;
+  }
+
+  & .cad__dist-bar-track {
+    background: #1e293b;
+  }
+
+  & .cad__dist-count {
+    color: #64748b;
+  }
+
+  & .cad__table th {
+    color: #94a3b8;
+    border-bottom-color: #334155;
+  }
+
+  & .cad__table td {
+    border-bottom-color: #1e293b;
+    color: #cbd5e1;
+  }
+
+  & .cad__percentile-card {
+    background: #1e293b;
+  }
+
+  & .cad__percentile-label {
+    color: #64748b;
+  }
+
+  & .cad__percentile-value {
+    color: #f1f5f9;
+  }
+
+  & .cad__empty {
+    color: #64748b;
+  }
+
+  & .cad__method {
+    background: #1e293b;
+    color: #94a3b8;
+  }
+}

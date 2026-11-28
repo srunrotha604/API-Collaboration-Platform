@@ -375,6 +375,264 @@
   color: #9ca3af;
 }
 
+/* ── Clear confirmation ──────────────────────────────────────────────────── */
+.history-clear-confirm {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 6px;
+}
+
+.history-clear-confirm p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.history-clear-confirm button {
+  margin-right: 8px;
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.history-clear-confirm button:first-of-type {
+  border-color: #ef4444;
+  color: #b91c1c;
+}
+
+.history-clear-confirm button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.history-clear-confirm button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Delete button ───────────────────────────────────────────────────────── */
+.history-delete-button {
+  margin-top: 16px;
+  padding: 6px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 5px;
+  background: transparent;
+  color: #f87171;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.history-delete-button:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.history-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Status badge ────────────────────────────────────────────────────────── */
+.history-status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+}
+
+.history-status.success {
+  background: rgba(74, 222, 128, 0.12);
+  color: #15803d;
+}
+
+.history-status.failure {
+  background: rgba(248, 113, 113, 0.12);
+  color: #b91c1c;
+}
+
+.history-status.other {
+  background: rgba(250, 204, 21, 0.12);
+  color: #92400e;
+}
+
+.history-status.no-response {
+  background: rgba(156, 163, 175, 0.12);
+  color: #6b7280;
+}
+
+.history-status-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* ── Comparison toolbar ──────────────────────────────────────────────────── */
+.history-compare-toolbar {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.history-compare-toolbar button {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.history-compare-toolbar button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.history-compare-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Item actions row ────────────────────────────────────────────────────── */
+.history-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.history-compare-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b7280;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* ── Comparison view ─────────────────────────────────────────────────────── */
+.hcv {
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.hcv__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.hcv__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.hcv__close {
+  padding: 4px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.hcv__close:hover {
+  background: #f9fafb;
+}
+
+.hcv__note {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.hcv__table-wrapper {
+  overflow-x: auto;
+}
+
+.hcv__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.hcv__table th,
+.hcv__table td {
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.hcv__table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #374151;
+}
+
+.hcv__diff--changed {
+  color: #d97706;
+  font-weight: 600;
+}
+
+.hcv__diff--same {
+  color: #6b7280;
+}
+
+/* ── Export actions ──────────────────────────────────────────────────────── */
+.history-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.history-export-actions button {
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.history-export-actions button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.history-export-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.history-export-message {
+  font-size: 12px;
+  color: #15803d;
+  align-self: center;
+  word-break: break-all;
+}
+
 /* ── Dark mode ───────────────────────────────────────────────────────────── */
 html.dark {
   & .rhp {
@@ -522,6 +780,113 @@ html.dark {
   }
 
   & .history-message {
+    color: #64748b;
+  }
+
+  & .history-clear-confirm {
+    border-color: #334155;
+  }
+
+  & .history-clear-confirm p {
+    color: #cbd5e1;
+  }
+
+  & .history-clear-confirm button {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  & .history-clear-confirm button:first-of-type {
+    border-color: #f87171;
+    color: #f87171;
+  }
+
+  & .history-clear-confirm button:hover:not(:disabled) {
+    background: #263348;
+  }
+
+  & .history-status.success {
+    color: #4ade80;
+  }
+
+  & .history-status.failure {
+    color: #f87171;
+  }
+
+  & .history-status.other {
+    color: #facc15;
+  }
+
+  & .history-status.no-response {
+    color: #9ca3af;
+  }
+
+  & .history-status-label {
+    color: #64748b;
+  }
+
+  & .history-export-actions button {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  & .history-export-actions button:hover:not(:disabled) {
+    background: #263348;
+  }
+
+  & .history-compare-toolbar button {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  & .history-compare-toolbar button:hover:not(:disabled) {
+    background: #263348;
+  }
+
+  & .history-compare-select {
+    color: #64748b;
+  }
+
+  & .hcv {
+    border-color: #334155;
+  }
+
+  & .hcv__title {
+    color: #f1f5f9;
+  }
+
+  & .hcv__close {
+    background: #1e293b;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  & .hcv__close:hover {
+    background: #263348;
+  }
+
+  & .hcv__note {
+    color: #64748b;
+  }
+
+  & .hcv__table th,
+  & .hcv__table td {
+    border-color: #334155;
+  }
+
+  & .hcv__table th {
+    background: #1e293b;
+    color: #cbd5e1;
+  }
+
+  & .hcv__diff--changed {
+    color: #fbbf24;
+  }
+
+  & .hcv__diff--same {
     color: #64748b;
   }
 }

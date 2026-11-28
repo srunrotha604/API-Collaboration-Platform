@@ -1,9 +1,9 @@
 import "./RequestEditor.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiRequest, HttpMethod } from "@apihub/types";
-import type { RequestExecutionResponse, UpdateApiRequestRequest, ApiRequestFormDataItem } from "@apihub/api-client";
+import type { RequestExecutionResponse, UpdateApiRequestRequest, ApiRequestFormDataItem, EnvironmentResponse, EnvironmentVariableResponse } from "@apihub/api-client";
 import { ApiError } from "@apihub/api-client";
-import { requestService, requestExecutionService } from "../../lib/api";
+import { requestService, requestExecutionService, environmentService, environmentVariableService } from "../../lib/api";
 import { buildRequestUrl } from "../../lib/request-url";
 import { supportsRequestBody, validateRequestConfiguration } from "../../lib/request-validation";
 import { ResponseViewer } from "./ResponseViewer";
@@ -27,6 +27,13 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   const [request, setRequest] = useState<ApiRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Environment state
+  const [environments, setEnvironments] = useState<EnvironmentResponse[]>([]);
+  const [activeEnvId, setActiveEnvId] = useState<string | null>(null);
+  const [envVars, setEnvVars] = useState<Record<string, string>>({});
+  const [envPickerOpen, setEnvPickerOpen] = useState(false);
+  const envPickerRef = useRef<HTMLDivElement>(null);
 
   // Editable fields
   const [method, setMethod] = useState<HttpMethod>("GET");
@@ -89,7 +96,9 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
 
   const bodySupported = supportsRequestBody(method);
   const configurationError = validateRequestConfiguration(method, bodyType, body);
-  const previewUrl = buildRequestUrl(url, queryParams);
+  const rawPreviewUrl = buildRequestUrl(url, queryParams);
+  const resolvedPreviewUrl = resolveVariables(rawPreviewUrl, envVars);
+  const hasUnresolvedVars = /\{\{[^}]+\}\}/.test(resolvedPreviewUrl);
 
   const bodyIsDirty =
     bodyType !== (request?.bodyType ?? "none") ||
@@ -102,6 +111,62 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
     originalHeaders !== currentHeaders ||
     originalQueryParams !== currentQueryParams ||
     bodyIsDirty;
+
+  // Load environments + active env variables once per workspace
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const list = await environmentService.list(workspaceId);
+        if (cancelled) return;
+        setEnvironments(list.environments);
+        const envId = list.activeEnvironmentId ?? null;
+        setActiveEnvId(envId);
+        if (envId) {
+          const vars = await environmentVariableService.list(workspaceId, envId);
+          if (!cancelled) {
+            setEnvVars(buildVarMap(vars));
+          }
+        } else {
+          setEnvVars({});
+        }
+      } catch {
+        // env loading is best-effort; silently ignore
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [workspaceId]);
+
+  // Close env picker on outside click
+  useEffect(() => {
+    if (!envPickerOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (envPickerRef.current && !envPickerRef.current.contains(e.target as Node)) {
+        setEnvPickerOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [envPickerOpen]);
+
+  async function switchActiveEnv(envId: string | null) {
+    setEnvPickerOpen(false);
+    try {
+      if (envId === null) {
+        await environmentService.clearActive(workspaceId);
+        setActiveEnvId(null);
+        setEnvVars({});
+      } else {
+        await environmentService.setActive(workspaceId, { environmentId: envId });
+        setActiveEnvId(envId);
+        const vars = await environmentVariableService.list(workspaceId, envId);
+        setEnvVars(buildVarMap(vars));
+      }
+    } catch {
+      // silently ignore env switch errors — execution will surface them
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -179,8 +244,11 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
       const res = await requestExecutionService.execute(workspaceId, collectionId, requestId);
       setResponse(res);
       setHistoryRefreshKey((k) => k + 1);
-    } catch {
-      setSendError("Request execution failed.");
+    } catch (err) {
+      const msg = err instanceof ApiError
+        ? extractApiErrorMessage(err)
+        : err instanceof Error ? err.message : "Request execution failed.";
+      setSendError(msg);
     } finally {
       setSending(false);
     }
@@ -332,10 +400,63 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
         </button>
       </div>
 
+      {/* Environment picker */}
+      <div className="re__env-bar" ref={envPickerRef}>
+        <span className="re__env-label">ENV</span>
+        <button
+          type="button"
+          className={`re__env-pill${activeEnvId ? " re__env-pill--active" : " re__env-pill--none"}`}
+          onClick={() => setEnvPickerOpen((v) => !v)}
+          title="Click to change active environment"
+        >
+          <span className="re__env-dot" />
+          {activeEnvId
+            ? (environments.find((e) => e.id === activeEnvId)?.name ?? "Unknown")
+            : "No environment"}
+          <span className="re__env-chevron">▾</span>
+        </button>
+
+        {envPickerOpen && (
+          <div className="re__env-dropdown">
+            <button
+              type="button"
+              className={`re__env-option${activeEnvId === null ? " re__env-option--active" : ""}`}
+              onClick={() => void switchActiveEnv(null)}
+            >
+              None
+            </button>
+            {environments.map((env) => (
+              <button
+                key={env.id}
+                type="button"
+                className={`re__env-option${activeEnvId === env.id ? " re__env-option--active" : ""}`}
+                onClick={() => void switchActiveEnv(env.id)}
+              >
+                {env.name}
+              </button>
+            ))}
+            {environments.length === 0 && (
+              <span className="re__env-option re__env-option--empty">No environments yet</span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Resolved URL preview */}
       <div className="re__url-preview">
-        <span className="re__url-preview-label">Resolved URL</span>
-        <code className="re__url-preview-value">{previewUrl}</code>
+        <span className="re__url-preview-label">
+          {activeEnvId ? "Resolved URL" : "Preview URL"}
+        </span>
+        <code className={`re__url-preview-value${hasUnresolvedVars ? " re__url-preview-value--warn" : ""}`}>
+          {resolvedPreviewUrl}
+        </code>
+        {hasUnresolvedVars && (
+          <span className="re__url-preview-hint">
+            {activeEnvId
+              ? "Some variables are not defined in the active environment."
+              : "Select an environment to resolve {{variables}}."}
+          </span>
+        )}
       </div>
 
       {/* Tabs */}
@@ -474,4 +595,33 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
       </div> {/* end re__scroll */}
     </div>
   );
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function extractApiErrorMessage(err: ApiError): string {
+  const d = err.details as Record<string, unknown> | null | undefined;
+  if (!d) return err.message;
+  const nested = d["error"] as Record<string, unknown> | undefined;
+  if (nested?.["message"]) return String(nested["message"]);
+  if (d["message"]) return String(d["message"]);
+  return err.message;
+}
+
+function buildVarMap(vars: EnvironmentVariableResponse[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const v of vars) {
+    if (!v.isSecret && v.value) {
+      map[v.key] = v.value;
+    }
+  }
+  return map;
+}
+
+function resolveVariables(text: string, vars: Record<string, string>): string {
+  if (!text.includes("{{")) return text;
+  return text.replace(/\{\{([^}]+)\}\}/g, (match, key: string) => {
+    const trimmed = key.trim();
+    return Object.prototype.hasOwnProperty.call(vars, trimmed) ? vars[trimmed] : match;
+  });
 }

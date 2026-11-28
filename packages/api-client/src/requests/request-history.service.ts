@@ -77,4 +77,25 @@ export class RequestHistoryService {
       `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/statistics${suffix}`
     );
   }
+
+  async deleteOne(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string,
+    historyId: string
+  ): Promise<void> {
+    await this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/${historyId}`
+    );
+  }
+
+  async clear(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string
+  ): Promise<void> {
+    await this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/`
+    );
+  }
 }

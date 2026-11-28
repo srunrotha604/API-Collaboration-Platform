@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/providers/AuthProvider";
 import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
 import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
+import { HistorySection } from "@/features/history/HistorySection";
 import { WebHeader } from "@/components/layout/WebHeader";
 import { workspaceService } from "@/lib/api";
 
@@ -127,7 +128,9 @@ function WorkspaceContent({
     case "environments":
       return <div style={{ padding: "32px", color: "#64748b" }}>Environments — coming soon.</div>;
     case "history":
-      return <div style={{ padding: "32px", color: "#64748b" }}>History — coming soon.</div>;
+      return selectedWorkspace
+        ? <HistorySection workspaceId={selectedWorkspace.id} />
+        : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to view history.</div>;
     case "members":
       return <div style={{ padding: "32px", color: "#64748b" }}>Members — coming soon.</div>;
     case "invitations":

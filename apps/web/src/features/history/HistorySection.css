@@ -1,0 +1,78 @@
+.history-section {
+  padding: 32px 24px;
+}
+
+.history-section__title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.history-section__subtitle {
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+/* ── Picker ──────────────────────────────────────────────────────────────── */
+.history-section__picker {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+}
+
+.history-section__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-section__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.history-section__select {
+  padding: 9px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.history-section__select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.history-section__hint {
+  font-size: 12px;
+  color: #9ca3af;
+  padding: 20px 0 0;
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+html.dark {
+  & .history-section__title {
+    color: #f1f5f9;
+  }
+
+  & .history-section__label {
+    color: #94a3b8;
+  }
+
+  & .history-section__select {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  & .history-section__hint {
+    color: #64748b;
+  }
+}
