@@ -4,6 +4,7 @@ import { AuthSession } from "./auth/auth-session";
 import { TokenManager } from "./auth/token-manager";
 import type { TokensUpdatedCallback } from "./auth/token-manager";
 import { WorkspaceService, WorkspaceMemberService, WorkspaceInvitationService } from "./workspaces";
+import { CollectionService, RequestService } from "./collections";
 
 export interface CreateApiClientOptions {
   baseUrl: string;
@@ -42,6 +43,8 @@ export function createApiClient({
   const workspaceService = new WorkspaceService(authenticatedClient);
   const workspaceMemberService = new WorkspaceMemberService(authenticatedClient);
   const workspaceInvitationService = new WorkspaceInvitationService(authenticatedClient);
+  const collectionService = new CollectionService(authenticatedClient);
+  const requestService = new RequestService(authenticatedClient);
 
   return {
     publicClient,
@@ -52,5 +55,7 @@ export function createApiClient({
     workspaceService,
     workspaceMemberService,
     workspaceInvitationService,
+    collectionService,
+    requestService,
   };
 }

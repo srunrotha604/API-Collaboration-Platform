@@ -4,11 +4,13 @@ import { workspaceInvitationService } from "../../lib/api";
 interface AcceptInvitationProps {
   token: string;
   onAccepted: (workspaceId: string) => void;
+  onDismiss: () => void;
 }
 
 export function AcceptInvitation({
   token,
   onAccepted,
+  onDismiss,
 }: AcceptInvitationProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,10 @@ export function AcceptInvitation({
 
       <button type="submit" disabled={loading || !token}>
         {loading ? "Joining..." : "Accept invitation"}
+      </button>
+
+      <button type="button" onClick={onDismiss} disabled={loading}>
+        Dismiss
       </button>
     </form>
   );

@@ -1,0 +1,543 @@
+/* ── Workspace split layout ──────────────────────────────────────────────── */
+.ce-workspace {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+}
+
+.ce-workspace__sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e5e7eb;
+  overflow: hidden;
+}
+
+.ce-workspace__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Collection panel (inside sidebar) ──────────────────────────────────── */
+.ce {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  overflow: hidden;
+}
+
+/* ── Header bar ──────────────────────────────────────────────────────────── */
+.ce__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ce__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7280;
+  margin: 0;
+}
+
+.ce__new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.ce__new-btn:hover {
+  background: #1d4ed8;
+}
+
+/* ── Body ────────────────────────────────────────────────────────────────── */
+.ce__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+/* ── Inline creation form ────────────────────────────────────────────────── */
+.ce__inline-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ce__inline-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+  background: #fff;
+  color: #111827;
+  transition: border-color 150ms;
+}
+
+.ce__inline-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.ce__inline-input:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+}
+
+.ce__inline-save {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms, opacity 150ms;
+}
+
+.ce__inline-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ce__inline-save:not(:disabled):hover {
+  background: #1d4ed8;
+}
+
+.ce__inline-cancel {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: transparent;
+  color: #6b7280;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+
+.ce__inline-cancel:not(:disabled):hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.ce__inline-error {
+  padding: 4px 12px 6px;
+  font-size: 12px;
+  color: #dc2626;
+}
+
+/* ── Collection row ──────────────────────────────────────────────────────── */
+.ce__collection {
+  position: relative;
+}
+
+.ce__collection-row {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 2px;
+}
+
+.ce__collection-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms;
+  min-width: 0;
+}
+
+.ce__collection-toggle:hover {
+  background: #f1f5f9;
+}
+
+.ce__collection-toggle--open {
+  color: #2563eb;
+}
+
+.ce__chevron {
+  font-size: 11px;
+  color: #9ca3af;
+  flex-shrink: 0;
+  transition: transform 150ms;
+}
+
+.ce__collection-toggle--open .ce__chevron {
+  transform: rotate(90deg);
+  color: #2563eb;
+}
+
+.ce__collection-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.ce__collection-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ce__add-folder-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 100ms, color 100ms;
+  opacity: 0;
+}
+
+.ce__collection:hover .ce__add-folder-btn {
+  opacity: 1;
+}
+
+.ce__add-folder-btn:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+/* ── Folder list ─────────────────────────────────────────────────────────── */
+.ce__folders {
+  padding: 2px 0 4px 24px;
+}
+
+.ce__folder-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  margin: 1px 8px 1px 0;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #374151;
+  cursor: default;
+  transition: background 100ms;
+}
+
+.ce__folder-row:hover {
+  background: #f8fafc;
+}
+
+.ce__folder-icon {
+  font-size: 13px;
+  color: #f59e0b;
+}
+
+.ce__no-folders {
+  padding: 6px 12px 4px 28px;
+  font-size: 12px;
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.ce__collection-toggle--selected {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+/* ── Request list panel (bottom of sidebar) ──────────────────────────────── */
+.ce__request-panel {
+  flex-shrink: 0;
+  border-top: 1px solid #e5e7eb;
+  max-height: 45%;
+  overflow-y: auto;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+}
+
+.ce__request-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 4px;
+  flex-shrink: 0;
+}
+
+.ce__request-panel-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9ca3af;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ce__add-request-btn {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid #2563eb;
+  border-radius: 5px;
+  background: transparent;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+  white-space: nowrap;
+}
+
+.ce__add-request-btn:hover {
+  background: #2563eb;
+  color: #fff;
+}
+
+/* ── New request form ────────────────────────────────────────────────────── */
+.ce__new-request-form {
+  padding: 6px 8px 4px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ce__new-request-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ce__new-request-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ce__new-request-method {
+  flex-shrink: 0;
+  appearance: none;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  cursor: pointer;
+  outline: none;
+  background: #f9fafb;
+  color: #374151;
+  transition: border-color 150ms;
+  min-width: 70px;
+}
+
+.ce__new-request-method:focus {
+  border-color: #2563eb;
+}
+
+.ce__new-request-method--get    { color: #15803d; background: #f0fdf4; }
+.ce__new-request-method--post   { color: #a16207; background: #fefce8; }
+.ce__new-request-method--put    { color: #1d4ed8; background: #eff6ff; }
+.ce__new-request-method--patch  { color: #6d28d9; background: #f5f3ff; }
+.ce__new-request-method--delete { color: #b91c1c; background: #fef2f2; }
+.ce__new-request-method--head   { color: #0369a1; background: #f0f9ff; }
+.ce__new-request-method--options{ color: #7c3aed; background: #faf5ff; }
+
+/* ── Empty / status states ───────────────────────────────────────────────── */
+.ce__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+  color: #9ca3af;
+}
+
+.ce__empty-icon {
+  font-size: 32px;
+  opacity: 0.6;
+}
+
+.ce__empty-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.ce__empty-hint {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.ce__loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 20px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.ce__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: ce-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes ce-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ce__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.ce__error-icon {
+  flex-shrink: 0;
+  font-size: 15px;
+  margin-top: 1px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   FolderTree
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.ft {
+  display: flex;
+  flex-direction: column;
+}
+
+.ft__node {
+  display: flex;
+  flex-direction: column;
+}
+
+.ft__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 1px 8px 1px 0;
+  border-radius: 6px;
+  transition: background 100ms;
+}
+
+.ft__row:hover {
+  background: #f1f5f9;
+}
+
+.ft__row--selected {
+  background: #eff6ff;
+}
+
+.ft__row--selected:hover {
+  background: #dbeafe;
+}
+
+.ft__expand {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  color: #9ca3af;
+  transition: background 100ms, color 100ms;
+}
+
+.ft__expand:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.ft__expand-icon {
+  font-size: 9px;
+  display: inline-block;
+  transition: transform 150ms ease;
+  line-height: 1;
+}
+
+.ft__label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 2px;
+  border: none;
+  background: transparent;
+  color: #374151;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  border-radius: 4px;
+}
+
+.ft__row--selected .ft__label {
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.ft__folder-icon {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.ft__folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

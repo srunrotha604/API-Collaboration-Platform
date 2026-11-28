@@ -31,7 +31,7 @@ export default function App() {
   const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
   const [workspaceMembers, setWorkspaceMembers] =
     useState<WorkspaceMemberListItem[]>([]);
-  const [invitationToken, setInvitationToken] =
+  const [pendingInvitationToken, setPendingInvitationToken] =
     useState<string | null>(null);
 
   const loadWorkspaces = useCallback(async () => {
@@ -65,14 +65,24 @@ export default function App() {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
+    let cancelled = false;
 
     initializeDeepLinks((token) => {
-      setInvitationToken(token);
-    }).then((cleanup) => {
-      unlisten = cleanup;
-    });
+      setPendingInvitationToken(token);
+    })
+      .then((cleanup) => {
+        if (cancelled) {
+          cleanup();
+        } else {
+          unlisten = cleanup;
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to initialize deep links:", error);
+      });
 
     return () => {
+      cancelled = true;
       unlisten?.();
     };
   }, []);
@@ -122,6 +132,20 @@ export default function App() {
     return <DesktopAuthScreen />;
   }
 
+  if (pendingInvitationToken) {
+    return (
+      <AcceptInvitation
+        token={pendingInvitationToken}
+        onAccepted={async (workspaceId) => {
+          setPendingInvitationToken(null);
+          await loadWorkspaces();
+          setSelectedWorkspaceId(workspaceId);
+        }}
+        onDismiss={() => setPendingInvitationToken(null)}
+      />
+    );
+  }
+
   return (
     <WorkspaceProvider
       workspaces={workspaces}
@@ -166,16 +190,6 @@ export default function App() {
         />
       )}
 
-      {invitationToken && (
-        <AcceptInvitation
-          token={invitationToken}
-          onAccepted={async (workspaceId) => {
-            setInvitationToken(null);
-            await loadWorkspaces();
-            setSelectedWorkspaceId(workspaceId);
-          }}
-        />
-      )}
     </WorkspaceProvider>
   );
 }

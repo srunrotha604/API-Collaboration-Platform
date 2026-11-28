@@ -1,0 +1,110 @@
+.rl {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 0;
+}
+
+.rl__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #374151;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms;
+  min-width: 0;
+}
+
+.rl__item:hover {
+  background: #f1f5f9;
+}
+
+.rl__item--active {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.rl__item--active:hover {
+  background: #dbeafe;
+}
+
+/* HTTP method badge */
+.rl__method {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-family: ui-monospace, monospace;
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.rl__method--get    { background: #dcfce7; color: #15803d; }
+.rl__method--post   { background: #fef9c3; color: #a16207; }
+.rl__method--put    { background: #dbeafe; color: #1d4ed8; }
+.rl__method--patch  { background: #ede9fe; color: #6d28d9; }
+.rl__method--delete { background: #fee2e2; color: #b91c1c; }
+.rl__method--head   { background: #e0f2fe; color: #0369a1; }
+.rl__method--options{ background: #f3e8ff; color: #7c3aed; }
+
+.rl__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rl__url {
+  flex-shrink: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #9ca3af;
+  font-family: ui-monospace, monospace;
+}
+
+/* Empty / loading states */
+.rl__empty {
+  padding: 16px 12px;
+  font-size: 13px;
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.rl__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.rl__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: rl-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes rl-spin {
+  to { transform: rotate(360deg); }
+}

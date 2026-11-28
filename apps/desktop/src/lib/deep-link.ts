@@ -37,12 +37,8 @@ export async function initializeDeepLinks(
   onInvitation: (token: string) => void,
 ) {
   const handleUrls = (urls: string[]) => {
-    console.log("[deep-link] received URLs:", urls.length);
     for (const rawUrl of urls) {
-      const scheme = rawUrl.split(":")[0];
-      console.log("[deep-link] scheme:", scheme);
       const invitation = parseInvitationUrl(rawUrl);
-      console.log("[deep-link] parsed invitation:", invitation !== null);
 
       if (invitation) {
         onInvitation(invitation.token);
@@ -50,12 +46,9 @@ export async function initializeDeepLinks(
     }
   };
 
-  console.log("[deep-link] registering onOpenUrl listener");
   const unlisten = await onOpenUrl(handleUrls);
-  console.log("[deep-link] listener registered");
 
   const currentUrls = await getCurrent();
-  console.log("[deep-link] startup URLs:", currentUrls?.length ?? 0);
 
   if (currentUrls) {
     handleUrls(currentUrls);

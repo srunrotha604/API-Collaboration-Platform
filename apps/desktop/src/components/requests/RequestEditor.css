@@ -1,0 +1,225 @@
+.re {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  min-width: 0;
+}
+
+/* ── Title bar ───────────────────────────────────────────────────────────── */
+.re__title {
+  display: flex;
+  align-items: center;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  gap: 10px;
+  min-width: 0;
+}
+
+.re__title-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* ── URL bar ─────────────────────────────────────────────────────────────── */
+.re__url-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.re__method-select {
+  flex-shrink: 0;
+  appearance: none;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  cursor: pointer;
+  background: #f9fafb;
+  color: #111827;
+  outline: none;
+  transition: border-color 150ms;
+  min-width: 86px;
+}
+
+.re__method-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.re__method-select--get    { color: #15803d; background: #f0fdf4; }
+.re__method-select--post   { color: #a16207; background: #fefce8; }
+.re__method-select--put    { color: #1d4ed8; background: #eff6ff; }
+.re__method-select--patch  { color: #6d28d9; background: #f5f3ff; }
+.re__method-select--delete { color: #b91c1c; background: #fef2f2; }
+.re__method-select--head   { color: #0369a1; background: #f0f9ff; }
+.re__method-select--options{ color: #7c3aed; background: #faf5ff; }
+
+.re__url-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 13px;
+  font-family: ui-monospace, monospace;
+  color: #111827;
+  background: #fff;
+  outline: none;
+  transition: border-color 150ms;
+}
+
+.re__url-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.re__url-input::placeholder {
+  color: #9ca3af;
+}
+
+.re__send-btn {
+  flex-shrink: 0;
+  padding: 8px 20px;
+  border: none;
+  border-radius: 7px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, opacity 150ms;
+  white-space: nowrap;
+}
+
+.re__send-btn:hover {
+  background: #1d4ed8;
+}
+
+.re__send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────── */
+.re__tabs {
+  display: flex;
+  gap: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.re__tab {
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: color 150ms, border-color 150ms;
+}
+
+.re__tab:hover {
+  color: #374151;
+}
+
+.re__tab--active {
+  color: #2563eb;
+  border-bottom-color: #2563eb;
+  font-weight: 600;
+}
+
+/* ── Tab panels ──────────────────────────────────────────────────────────── */
+.re__panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 16px;
+}
+
+.re__placeholder {
+  color: #9ca3af;
+  font-size: 13px;
+  font-style: italic;
+  padding: 8px 0;
+}
+
+.re__textarea {
+  flex: 1;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-family: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #111827;
+  background: #f9fafb;
+  resize: vertical;
+  outline: none;
+  transition: border-color 150ms;
+  min-height: 160px;
+}
+
+.re__textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  background: #fff;
+}
+
+/* ── Error / info banner ─────────────────────────────────────────────────── */
+.re__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 12px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+/* ── Empty state (no request selected) ──────────────────────────────────── */
+.re__empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #9ca3af;
+  text-align: center;
+  padding: 48px;
+}
+
+.re__empty-icon {
+  font-size: 36px;
+  opacity: 0.5;
+}
+
+.re__empty-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.re__empty-hint {
+  font-size: 13px;
+  color: #9ca3af;
+}

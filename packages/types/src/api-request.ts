@@ -15,6 +15,16 @@ export type RequestBodyType =
   | "x-www-form-urlencoded"
   | "binary";
 
+export interface ApiRequestListItem {
+  id: string;
+  collectionId: string;
+  folderId: string | null;
+  name: string;
+  method: HttpMethod;
+  url: string;
+  updatedAt: string;
+}
+
 export interface ApiRequest {
   id: string;
   collectionId: string;
