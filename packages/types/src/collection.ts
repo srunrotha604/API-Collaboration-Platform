@@ -14,7 +14,7 @@ export interface CollectionFolder {
   parentFolderId: string | null;
   name: string;
   description: string | null;
-  createdByUserId: string;
+  createdByUserId?: string;
   createdAt: string;
   updatedAt: string;
   children?: CollectionFolder[];

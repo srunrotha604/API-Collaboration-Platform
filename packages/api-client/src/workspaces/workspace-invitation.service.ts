@@ -17,6 +17,10 @@ export interface WorkspaceInvitation {
   status: string;
   createdAt: string;
   expiresAt: string;
+  invitedByUserId?: string;
+  acceptedAt?: string | null;
+  revokedAt?: string | null;
+  invitationToken?: string | null;
 }
 
 export class WorkspaceInvitationService {

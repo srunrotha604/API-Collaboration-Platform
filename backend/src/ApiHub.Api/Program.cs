@@ -38,6 +38,9 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
+    // Load local overrides (gitignored — safe for credentials in dev)
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
+
     // ── Serilog ──────────────────────────────────────────────────────────────
     builder.Host.UseSerilog((ctx, services, cfg) =>
         cfg.ReadFrom.Configuration(ctx.Configuration)
@@ -47,6 +50,8 @@ try
     // ── Typed configuration ──────────────────────────────────────────────────
     builder.Services.Configure<JwtSettings>(
         builder.Configuration.GetSection(JwtSettings.Section));
+    builder.Services.Configure<EmailSettings>(
+        builder.Configuration.GetSection(EmailSettings.Section));
 
     // ── Database ─────────────────────────────────────────────────────────────
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
@@ -132,6 +137,7 @@ try
     builder.Services.AddScoped<WorkspaceInvitationTokenService>();
     builder.Services.AddScoped<WorkspaceAuthorizationService>();
     builder.Services.AddScoped<WorkspaceInvitationService>();
+    builder.Services.AddScoped<IEmailService, SmtpEmailService>();
     builder.Services.AddScoped<CollectionService>();
     builder.Services.AddScoped<CollectionFolderService>();
     builder.Services.AddScoped<ApiRequestService>();

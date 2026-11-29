@@ -53,6 +53,11 @@ services:
       AllowedOrigins__1: "http://localhost:1420"
       FileStorage__RootPath: /app/data/request-files
       DataProtection__KeysPath: /app/data-protection-keys
+      Email__SenderAddress: "${EMAIL_SENDER_ADDRESS}"
+      Email__SenderDisplayName: "APIHub"
+      Email__Username: "${EMAIL_USERNAME}"
+      Email__Password: "${EMAIL_PASSWORD}"
+      Email__WebAppBaseUrl: "${EMAIL_WEBAPP_BASE_URL:-http://localhost:3000}"
     ports:
       - "5001:8080"
     volumes:

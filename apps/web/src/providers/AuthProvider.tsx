@@ -10,7 +10,15 @@ import {
 
 import type { CurrentUser } from "@apihub/api-client";
 import { AuthLoading } from "@apihub/ui";
-import { authSession, setUnauthorizedHandler, tokenManager } from "@/lib/api";
+import {
+  api,
+  authSession,
+  setUnauthorizedHandler,
+  tokenManager,
+  initializeWebSession,
+  clearWebSession,
+  getStoredRefreshToken,
+} from "@/lib/api";
 
 interface AuthContextValue {
   user: CurrentUser | null;
@@ -28,7 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       tokenManager.clear();
+      clearWebSession();
       setUser(null);
+      // Full navigation clears all in-memory state and signals why the user
+      // was redirected. Using replace avoids a back-button loop to the expired session.
+      window.location.replace("/login?session=expired");
     });
 
     return () => {
@@ -41,6 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function initialize() {
       try {
+        // Restore tokens from localStorage before checking session.
+        // Without this, the in-memory TokenManager has no tokens after a
+        // page refresh and getCurrentUser() returns null immediately.
+        await initializeWebSession();
+
         const currentUser = await authSession.getCurrentUser();
 
         if (!cancelled) {
@@ -66,7 +83,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
-    await authSession.logout();
+    // Revoke the server session before clearing local state.
+    const refreshToken = getStoredRefreshToken();
+    if (refreshToken) {
+      try {
+        await api.authService.logout({ refreshToken });
+      } catch {
+        // Always clear local state even if the server call fails.
+      }
+    }
+
+    authSession.clearSession();
+    clearWebSession();
     setUser(null);
   }
 

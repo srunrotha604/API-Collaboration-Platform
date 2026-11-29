@@ -1,0 +1,147 @@
+.wi-panel { display: flex; flex-direction: column; gap: 32px; max-width: 720px; }
+.wi-empty { padding: 40px; color: #64748b; font-size: 14px; }
+
+.wi-section { display: flex; flex-direction: column; gap: 12px; }
+.wi-section-title {
+  margin: 0; font-size: 15px; font-weight: 600; color: #0f172a;
+  display: flex; align-items: center; gap: 8px;
+}
+.wi-section-count {
+  font-size: 11px; font-weight: 600; padding: 2px 7px;
+  background: #f1f5f9; color: #64748b; border-radius: 20px;
+}
+
+.wi-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;
+}
+.wi-card--flush { padding: 0; overflow: hidden; }
+.wi-empty-card { color: #94a3b8; font-size: 14px; }
+
+/* Invite form */
+.wi-form__fields {
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
+.wi-input {
+  flex: 1; min-width: 200px; padding: 9px 12px;
+  border: 1px solid #e2e8f0; border-radius: 8px;
+  font-size: 14px; color: inherit; background: transparent; outline: none;
+  transition: border-color 0.15s;
+}
+.wi-input:focus { border-color: #6366f1; }
+.wi-input:disabled { opacity: 0.6; }
+
+.wi-role-select {
+  padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+  font-size: 13px; color: inherit; background: transparent; cursor: pointer;
+}
+.wi-role-select:disabled { opacity: 0.6; }
+
+.wi-invite-btn {
+  padding: 9px 20px; background: #6366f1; color: #fff;
+  border: none; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: background 0.15s;
+}
+.wi-invite-btn:hover:not(:disabled) { background: #4f46e5; }
+.wi-invite-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.wi-error { margin: 8px 0 0; font-size: 13px; color: #dc2626; }
+.wi-error--padded { margin: 0; padding: 10px 16px; background: #fef2f2; border-bottom: 1px solid #fecaca; border-radius: 0; }
+
+/* Token banner */
+.wi-token-banner {
+  margin-top: 14px; padding: 12px 14px; background: #f0fdf4;
+  border: 1px solid #bbf7d0; border-radius: 8px;
+}
+.wi-token-banner__label { font-size: 12px; color: #166534; display: block; margin-bottom: 8px; }
+.wi-token-banner__row { display: flex; align-items: center; gap: 8px; }
+.wi-token-banner__url {
+  flex: 1; font-size: 12px; font-family: "SF Mono", "Fira Code", monospace;
+  color: #0f172a; word-break: break-all;
+}
+.wi-token-banner__copy {
+  padding: 4px 10px; background: #16a34a; color: #fff;
+  border: none; border-radius: 6px; font-size: 12px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background 0.15s;
+}
+.wi-token-banner__copy:hover { background: #15803d; }
+
+/* Loading */
+.wi-loading {
+  display: flex; align-items: center; gap: 10px; padding: 20px;
+  color: #64748b; font-size: 14px;
+}
+.wi-loading__spinner {
+  width: 16px; height: 16px; border: 2px solid #e2e8f0;
+  border-top-color: #6366f1; border-radius: 50%; animation: wi-spin 0.7s linear infinite;
+}
+@keyframes wi-spin { to { transform: rotate(360deg); } }
+
+/* Invitation rows */
+.wi-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.wi-row:last-child { border-bottom: none; }
+.wi-row--muted { opacity: 0.65; }
+.wi-row__info { flex: 1; min-width: 0; }
+.wi-row__email { display: block; font-size: 14px; font-weight: 500; color: #0f172a; }
+.wi-row__meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px;
+}
+.wi-row__role {
+  font-size: 11px; font-weight: 500; color: #64748b;
+  background: #f1f5f9; padding: 2px 7px; border-radius: 20px;
+}
+.wi-row__date { font-size: 12px; color: #94a3b8; }
+.wi-row__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* Status badges */
+.wi-status {
+  font-size: 11px; font-weight: 600; padding: 2px 8px;
+  border-radius: 20px; letter-spacing: 0.03em;
+}
+.wi-status--pending { background: rgba(245,158,11,0.1); color: #d97706; }
+.wi-status--accepted { background: rgba(16,185,129,0.1); color: #059669; }
+.wi-status--revoked { background: #f1f5f9; color: #64748b; }
+.wi-status--expired { background: rgba(239,68,68,0.08); color: #dc2626; }
+
+.wi-copy-btn {
+  font-size: 12px; font-weight: 500; color: #6366f1; padding: 4px 10px;
+  border: 1px solid #c7d2fe; border-radius: 6px; background: transparent;
+  cursor: pointer; white-space: nowrap; transition: background 0.12s;
+}
+.wi-copy-btn:hover { background: #eef2ff; }
+
+.wi-revoke-btn {
+  font-size: 12px; font-weight: 500; color: #64748b; padding: 4px 10px;
+  border: 1px solid #e2e8f0; border-radius: 6px; background: transparent;
+  cursor: pointer; transition: background 0.12s;
+}
+.wi-revoke-btn:hover:not(:disabled) { background: #f8fafc; color: #dc2626; border-color: #fecaca; }
+.wi-revoke-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Dark mode */
+html.dark {
+  & .wi-section-title { color: #f1f5f9; }
+  & .wi-section-count { background: #1e293b; color: #94a3b8; }
+  & .wi-card { background: #1e293b; border-color: #334155; }
+  & .wi-input { border-color: #334155; }
+  & .wi-input:focus { border-color: #6366f1; }
+  & .wi-role-select { border-color: #334155; background: #0f172a; color: #cbd5e1; }
+  & .wi-token-banner { background: rgba(22,163,74,0.1); border-color: rgba(22,163,74,0.3); }
+  & .wi-token-banner__label { color: #86efac; }
+  & .wi-token-banner__url { color: #f1f5f9; }
+  & .wi-loading { color: #94a3b8; }
+  & .wi-loading__spinner { border-color: #334155; border-top-color: #6366f1; }
+  & .wi-row { border-bottom-color: #1e293b; }
+  & .wi-row__email { color: #f1f5f9; }
+  & .wi-row__role { background: #263348; color: #94a3b8; }
+  & .wi-row__date { color: #64748b; }
+  & .wi-status--revoked { background: #1e293b; color: #94a3b8; }
+  & .wi-copy-btn { border-color: rgba(99,102,241,0.3); color: #818cf8; }
+  & .wi-copy-btn:hover { background: rgba(99,102,241,0.1); }
+  & .wi-revoke-btn { border-color: #334155; color: #94a3b8; }
+  & .wi-revoke-btn:hover:not(:disabled) { background: rgba(220,38,38,0.1); color: #f87171; border-color: rgba(220,38,38,0.3); }
+  & .wi-error { color: #fca5a5; }
+  & .wi-error--padded { background: rgba(220,38,38,0.1); border-bottom-color: rgba(220,38,38,0.3); }
+}

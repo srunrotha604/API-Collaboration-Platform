@@ -13,6 +13,21 @@ import type { Workspace } from "@apihub/types";
 import { workspaceService, workspaceMemberService } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
 
+const SELECTED_WS_KEY = "apihub:selected_workspace_id";
+
+function readPersistedWorkspaceId(): string | null {
+  if (typeof window === "undefined") return null;
+  try { return localStorage.getItem(SELECTED_WS_KEY); } catch { return null; }
+}
+
+function persistWorkspaceId(id: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (id) localStorage.setItem(SELECTED_WS_KEY, id);
+    else localStorage.removeItem(SELECTED_WS_KEY);
+  } catch { /* ignore */ }
+}
+
 interface WorkspaceContextValue {
   workspaces: WorkspaceListItem[];
   selectedWorkspaceId: string | null;
@@ -23,6 +38,8 @@ interface WorkspaceContextValue {
   reloadWorkspaces: () => Promise<void>;
   updateWorkspace: (workspace: Workspace) => void;
   members: WorkspaceMemberListItem[];
+  membersLoading: boolean;
+  reloadMembers: () => void;
   currentMembership: WorkspaceMemberListItem | null;
   currentRole: WorkspaceMemberListItem["role"] | null;
 }
@@ -33,10 +50,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
 
   const [workspaces, setWorkspaces] = useState<WorkspaceListItem[]>([]);
-  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+  const [selectedWorkspaceId, setSelectedWorkspaceIdState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [members, setMembers] = useState<WorkspaceMemberListItem[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersVersion, setMembersVersion] = useState(0);
+
+  const setSelectedWorkspaceId = useCallback((id: string) => {
+    setSelectedWorkspaceIdState(id);
+    persistWorkspaceId(id);
+  }, []);
+
+  const reloadMembers = useCallback(() => {
+    setMembersVersion((v) => v + 1);
+  }, []);
 
   const reloadWorkspaces = useCallback(async () => {
     setLoading(true);
@@ -44,9 +72,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const list = await workspaceService.list();
       setWorkspaces(list);
-      setSelectedWorkspaceId((cur) => {
-        if (cur && list.some((w) => w.id === cur)) return cur;
-        return list[0]?.id ?? null;
+      setSelectedWorkspaceIdState((cur) => {
+        // Prefer the currently selected ID, then the persisted one, then the first workspace.
+        const persisted = readPersistedWorkspaceId();
+        const preferred = cur ?? persisted;
+        const valid = preferred && list.some((w) => w.id === preferred) ? preferred : (list[0]?.id ?? null);
+        persistWorkspaceId(valid);
+        return valid;
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workspaces.");
@@ -63,15 +95,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!selectedWorkspaceId) {
       setMembers([]);
+      setMembersLoading(false);
       return;
     }
     let cancelled = false;
+    setMembersLoading(true);
     workspaceMemberService
       .list(selectedWorkspaceId)
-      .then((list) => { if (!cancelled) setMembers(list); })
-      .catch(() => { if (!cancelled) setMembers([]); });
+      .then((list) => { if (!cancelled) { setMembers(list); setMembersLoading(false); } })
+      .catch(() => { if (!cancelled) { setMembers([]); setMembersLoading(false); } });
     return () => { cancelled = true; };
-  }, [selectedWorkspaceId]);
+  }, [selectedWorkspaceId, membersVersion]);
 
   const selectedWorkspace = workspaces.find((w) => w.id === selectedWorkspaceId) ?? null;
   const updateWorkspace = useCallback(() => { void reloadWorkspaces(); }, [reloadWorkspaces]);
@@ -90,6 +124,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         reloadWorkspaces,
         updateWorkspace,
         members,
+        membersLoading,
+        reloadMembers,
         currentMembership,
         currentRole,
       }}

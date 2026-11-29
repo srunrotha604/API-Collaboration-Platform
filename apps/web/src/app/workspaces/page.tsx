@@ -11,7 +11,11 @@ import {
 import { useAuth } from "@/providers/AuthProvider";
 import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
 import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
+import { WorkspaceSettings } from "@/features/workspace/WorkspaceSettings";
+import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
+import { WorkspaceInvitations } from "@/features/workspace/WorkspaceInvitations";
 import { HistorySection } from "@/features/history/HistorySection";
+import { CollectionExplorer } from "@/features/collections/CollectionExplorer";
 import { WebHeader } from "@/components/layout/WebHeader";
 import { workspaceService } from "@/lib/api";
 
@@ -103,28 +107,129 @@ function CreateWorkspaceModal({
   );
 }
 
+// ── Edit workspace modal ────────────────────────────────────
+
+function EditWorkspaceModal({
+  currentName,
+  onSaved,
+  onCancel,
+}: {
+  currentName: string;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const { selectedWorkspace, reloadWorkspaces } = useWorkspace();
+  const [name, setName] = useState(currentName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || !selectedWorkspace) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await workspaceService.update(selectedWorkspace.id, { name: trimmed });
+      await reloadWorkspaces();
+      onSaved();
+    } catch {
+      setError("Failed to update workspace.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 500,
+      background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+    }}>
+      <div style={{
+        background: "var(--modal-bg, #fff)", borderRadius: "16px", padding: "32px",
+        width: "100%", maxWidth: "420px", boxShadow: "0 24px 64px rgba(0,0,0,0.25)",
+      }}>
+        <h2 style={{ margin: "0 0 20px", fontSize: "18px", fontWeight: 700 }}>Edit workspace</h2>
+        <form onSubmit={handleSubmit}>
+          <input
+            ref={inputRef}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+            placeholder="Workspace name"
+            maxLength={100}
+            disabled={saving}
+            style={{
+              width: "100%", padding: "10px 12px", borderRadius: "8px",
+              border: "1px solid #e2e8f0", fontSize: "14px", outline: "none",
+              background: "transparent", color: "inherit", boxSizing: "border-box",
+            }}
+          />
+          {error && <p style={{ color: "#dc2626", fontSize: "13px", margin: "8px 0 0" }}>{error}</p>}
+          <div style={{ display: "flex", gap: "10px", marginTop: "20px" }}>
+            <button
+              type="submit"
+              disabled={saving || !name.trim() || name.trim() === currentName}
+              style={{
+                flex: 1, padding: "10px", background: "#6366f1", color: "#fff",
+                border: "none", borderRadius: "8px", fontSize: "14px", fontWeight: 600,
+                cursor: (saving || !name.trim() || name.trim() === currentName) ? "not-allowed" : "pointer",
+                opacity: (saving || !name.trim() || name.trim() === currentName) ? 0.6 : 1,
+              }}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={saving}
+              style={{
+                flex: 1, padding: "10px", background: "transparent", color: "#64748b",
+                border: "1px solid #e2e8f0", borderRadius: "8px", fontSize: "14px", cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ── Workspace content ───────────────────────────────────────
 
 function WorkspaceContent({
   section,
   onCreateWorkspace,
+  onEditWorkspace,
+  onWorkspaceDeleted,
+  onNavigate,
 }: {
   section: WorkspaceSection;
   onCreateWorkspace: () => void;
+  onEditWorkspace: () => void;
+  onWorkspaceDeleted: () => void;
+  onNavigate: (section: WorkspaceSection) => void;
 }) {
   const { selectedWorkspace } = useWorkspace();
 
   switch (section) {
     case "overview":
-      return <WorkspaceOverview onCreateWorkspace={onCreateWorkspace} />;
-    case "collections":
       return (
-        <div style={{ padding: "32px", color: "#64748b" }}>
-          {selectedWorkspace
-            ? <p>Collections for <strong>{selectedWorkspace.name}</strong> — coming soon.</p>
-            : <p>Select a workspace to view collections.</p>}
-        </div>
+        <WorkspaceOverview
+          onCreateWorkspace={onCreateWorkspace}
+          onEditWorkspace={onEditWorkspace}
+          onNavigate={onNavigate}
+        />
       );
+    case "collections":
+      return selectedWorkspace
+        ? <CollectionExplorer workspaceId={selectedWorkspace.id} />
+        : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to view collections.</div>;
     case "environments":
       return <div style={{ padding: "32px", color: "#64748b" }}>Environments — coming soon.</div>;
     case "history":
@@ -132,22 +237,50 @@ function WorkspaceContent({
         ? <HistorySection workspaceId={selectedWorkspace.id} />
         : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to view history.</div>;
     case "members":
-      return <div style={{ padding: "32px", color: "#64748b" }}>Members — coming soon.</div>;
+      return (
+        <div style={{ padding: "32px" }}>
+          <WorkspaceMembers />
+        </div>
+      );
     case "invitations":
-      return <div style={{ padding: "32px", color: "#64748b" }}>Invitations — coming soon.</div>;
+      return (
+        <div style={{ padding: "32px" }}>
+          <WorkspaceInvitations />
+        </div>
+      );
     case "settings":
-      return <div style={{ padding: "32px", color: "#64748b" }}>Settings — coming soon.</div>;
+      return (
+        <div style={{ padding: "32px" }}>
+          <WorkspaceSettings onDeleted={onWorkspaceDeleted} />
+        </div>
+      );
     default:
-      return <WorkspaceOverview onCreateWorkspace={onCreateWorkspace} />;
+      return (
+        <WorkspaceOverview
+          onCreateWorkspace={onCreateWorkspace}
+          onEditWorkspace={onEditWorkspace}
+          onNavigate={onNavigate}
+        />
+      );
   }
 }
 
 // ── Inner shell (uses workspace context) ───────────────────
 
 function AppShell() {
-  const { workspaces, selectedWorkspaceId, setSelectedWorkspaceId, loading, reloadWorkspaces } = useWorkspace();
+  const { workspaces, selectedWorkspaceId, selectedWorkspace, setSelectedWorkspaceId, loading, reloadWorkspaces } = useWorkspace();
   const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
   const [showCreate, setShowCreate] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+
+  function handleWorkspaceDeleted() {
+    setActiveSection("overview");
+  }
+
+  function handleWorkspaceSwitched(id: string) {
+    setSelectedWorkspaceId(id);
+    setActiveSection("overview");
+  }
 
   return (
     <>
@@ -158,7 +291,7 @@ function AppShell() {
               workspaces={workspaces.map((w) => ({ id: w.id, name: w.name, slug: w.slug }))}
               selectedWorkspaceId={selectedWorkspaceId ?? ""}
               loading={loading}
-              onChange={setSelectedWorkspaceId}
+              onChange={handleWorkspaceSwitched}
               onCreateWorkspace={() => setShowCreate(true)}
             />
             <WorkspaceSidebar
@@ -172,6 +305,9 @@ function AppShell() {
         <WorkspaceContent
           section={activeSection}
           onCreateWorkspace={() => setShowCreate(true)}
+          onEditWorkspace={() => setShowEdit(true)}
+          onWorkspaceDeleted={handleWorkspaceDeleted}
+          onNavigate={setActiveSection}
         />
       </AppLayout>
 
@@ -183,6 +319,14 @@ function AppShell() {
             setSelectedWorkspaceId(id);
           }}
           onCancel={() => setShowCreate(false)}
+        />
+      )}
+
+      {showEdit && selectedWorkspace && (
+        <EditWorkspaceModal
+          currentName={selectedWorkspace.name}
+          onSaved={() => setShowEdit(false)}
+          onCancel={() => setShowEdit(false)}
         />
       )}
     </>

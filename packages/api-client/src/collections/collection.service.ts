@@ -6,9 +6,19 @@ export interface CreateCollectionRequest {
   description?: string;
 }
 
+export interface UpdateCollectionRequest {
+  name: string;
+  description?: string | null;
+}
+
 export interface CreateFolderRequest {
   name: string;
   parentFolderId?: string | null;
+}
+
+export interface UpdateFolderRequest {
+  name: string;
+  description?: string | null;
 }
 
 export class CollectionService {
@@ -20,10 +30,29 @@ export class CollectionService {
     );
   }
 
+  getById(workspaceId: string, collectionId: string) {
+    return this.api.get<Collection>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}`,
+    );
+  }
+
   create(workspaceId: string, data: CreateCollectionRequest) {
     return this.api.post<Collection>(
       `/api/v1/workspaces/${workspaceId}/collections`,
       data,
+    );
+  }
+
+  update(workspaceId: string, collectionId: string, data: UpdateCollectionRequest) {
+    return this.api.put<Collection>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}`,
+      data,
+    );
+  }
+
+  delete(workspaceId: string, collectionId: string) {
+    return this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}`,
     );
   }
 
@@ -40,9 +69,10 @@ export class CollectionService {
     );
   }
 
-  delete(workspaceId: string, collectionId: string) {
-    return this.api.delete<void>(
-      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}`,
+  updateFolder(workspaceId: string, collectionId: string, folderId: string, data: UpdateFolderRequest) {
+    return this.api.put<CollectionFolder>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/folders/${folderId}`,
+      data,
     );
   }
 

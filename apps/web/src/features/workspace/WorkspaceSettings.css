@@ -1,0 +1,95 @@
+.ws-settings {
+  display: flex; flex-direction: column; gap: 36px; max-width: 680px;
+}
+
+.ws-settings__empty {
+  padding: 40px 32px; color: #64748b; font-size: 14px;
+}
+
+.ws-settings__section { display: flex; flex-direction: column; gap: 12px; }
+
+.ws-settings__section-title {
+  margin: 0; font-size: 15px; font-weight: 600; color: #0f172a;
+}
+.ws-settings__section-title--danger { color: #dc2626; }
+
+.ws-settings__card {
+  background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.ws-settings__card--danger { border-color: #fecaca; }
+
+.ws-settings__label {
+  display: block; font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 8px;
+}
+
+.ws-settings__field-row { display: flex; gap: 10px; align-items: center; }
+
+.ws-settings__input {
+  flex: 1; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+  font-size: 14px; color: inherit; background: transparent; outline: none;
+  transition: border-color 0.15s;
+}
+.ws-settings__input:focus { border-color: #6366f1; }
+.ws-settings__input:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.ws-settings__save-btn {
+  padding: 9px 18px; background: #6366f1; color: #fff; border: none;
+  border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background 0.15s; white-space: nowrap;
+}
+.ws-settings__save-btn:hover:not(:disabled) { background: #4f46e5; }
+.ws-settings__save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ws-settings__success { margin: 0; font-size: 13px; color: #16a34a; }
+.ws-settings__error { margin: 0; font-size: 13px; color: #dc2626; }
+.ws-settings__error--mt { margin-top: 8px; }
+.ws-settings__hint { margin: 0; font-size: 12px; color: #94a3b8; }
+
+.ws-settings__divider { height: 1px; background: #f1f5f9; margin: 4px 0; }
+
+.ws-settings__info-row {
+  display: flex; align-items: baseline; gap: 12px; font-size: 13px;
+}
+.ws-settings__info-label { color: #64748b; min-width: 110px; flex-shrink: 0; }
+.ws-settings__info-value { color: #0f172a; }
+.ws-settings__info-value--mono {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 12px; background: #f8fafc; padding: 2px 7px;
+  border-radius: 5px; border: 1px solid #e2e8f0;
+}
+.ws-settings__info-value--muted { color: #94a3b8; }
+
+/* Danger zone */
+.ws-settings__danger-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 24px;
+}
+.ws-settings__danger-label { font-size: 14px; font-weight: 600; color: #0f172a; display: block; margin-bottom: 4px; }
+.ws-settings__danger-desc { margin: 0; font-size: 13px; color: #64748b; line-height: 1.5; }
+.ws-settings__delete-btn {
+  padding: 8px 16px; background: transparent; border: 1px solid #fca5a5;
+  color: #dc2626; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background 0.15s, border-color 0.15s;
+}
+.ws-settings__delete-btn:hover { background: #fef2f2; border-color: #dc2626; }
+
+/* Dark mode */
+html.dark {
+  & .ws-settings__section-title { color: #f1f5f9; }
+  & .ws-settings__section-title--danger { color: #f87171; }
+  & .ws-settings__card { background: #1e293b; border-color: #334155; }
+  & .ws-settings__card--danger { border-color: rgba(220, 38, 38, 0.3); }
+  & .ws-settings__label { color: #cbd5e1; }
+  & .ws-settings__input { border-color: #334155; }
+  & .ws-settings__input:focus { border-color: #6366f1; }
+  & .ws-settings__divider { background: #334155; }
+  & .ws-settings__info-label { color: #94a3b8; }
+  & .ws-settings__info-value { color: #f1f5f9; }
+  & .ws-settings__info-value--mono { background: #0f172a; border-color: #334155; }
+  & .ws-settings__info-value--muted { color: #64748b; }
+  & .ws-settings__danger-label { color: #f1f5f9; }
+  & .ws-settings__danger-desc { color: #94a3b8; }
+  & .ws-settings__delete-btn { border-color: rgba(220, 38, 38, 0.4); color: #f87171; }
+  & .ws-settings__delete-btn:hover { background: rgba(220, 38, 38, 0.1); border-color: #f87171; }
+  & .ws-settings__hint { color: #64748b; }
+}

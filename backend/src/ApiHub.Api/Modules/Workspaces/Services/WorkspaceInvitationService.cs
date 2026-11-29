@@ -1,5 +1,6 @@
 using System.Data;
 using ApiHub.Api.Data;
+using ApiHub.Api.Infrastructure;
 using ApiHub.Api.Models;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Workspaces.Models;
@@ -13,7 +14,9 @@ public class WorkspaceInvitationService(
     AppDbContext db,
     WorkspaceInvitationTokenService tokenService,
     UserManager<ApplicationUser> userManager,
-    WorkspaceAuthorizationService authorizationService)
+    WorkspaceAuthorizationService authorizationService,
+    IEmailService emailService,
+    ILogger<WorkspaceInvitationService> logger)
 {
     public async Task<InvitationResponse?> InviteAsync(
         Guid workspaceId,
@@ -77,9 +80,30 @@ public class WorkspaceInvitationService(
             invitedByUserId
         );
 
+        var workspace = await db.Workspaces
+            .AsNoTracking()
+            .FirstOrDefaultAsync(w => w.Id == workspaceId);
+
         db.WorkspaceInvitations.Add(generated.Invitation);
 
         await db.SaveChangesAsync();
+
+        // Send invitation email — failure does not abort the invitation creation
+        try
+        {
+            await emailService.SendWorkspaceInvitationAsync(
+                email,
+                workspace?.Name ?? "a workspace",
+                request.Role,
+                generated.RawToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex,
+                "Failed to send invitation email to {Email} for workspace {WorkspaceId}",
+                email,
+                workspaceId);
+        }
 
         return new InvitationResponse(
             generated.Invitation.Id,
