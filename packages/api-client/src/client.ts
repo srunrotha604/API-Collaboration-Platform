@@ -93,4 +93,27 @@ export class ApiClient {
       method: "DELETE",
     });
   }
+
+  async getBlob(path: string): Promise<Blob> {
+    const token = await this.options.getAccessToken?.();
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(
+      `${this.options.baseUrl.replace(/\/$/, "")}${path}`,
+      { headers }
+    );
+    if (response.status === 401) {
+      this.onUnauthorized?.();
+      throw new ApiError("Your session has expired. Please sign in again.", 401);
+    }
+    if (!response.ok) {
+      const details = await response.json().catch(() => null);
+      throw new ApiError(
+        details?.detail ?? details?.title ?? "API request failed",
+        response.status,
+        details
+      );
+    }
+    return response.blob();
+  }
 }

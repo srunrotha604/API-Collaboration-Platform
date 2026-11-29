@@ -16,6 +16,7 @@ import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
 import { WorkspaceInvitations } from "@/features/workspace/WorkspaceInvitations";
 import { HistorySection } from "@/features/history/HistorySection";
 import { CollectionExplorer } from "@/features/collections/CollectionExplorer";
+import { EnvironmentManager } from "@/features/environments/EnvironmentManager";
 import { WebHeader } from "@/components/layout/WebHeader";
 import { workspaceService } from "@/lib/api";
 
@@ -228,10 +229,12 @@ function WorkspaceContent({
       );
     case "collections":
       return selectedWorkspace
-        ? <CollectionExplorer workspaceId={selectedWorkspace.id} />
+        ? <CollectionExplorer key={selectedWorkspace.id} workspaceId={selectedWorkspace.id} />
         : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to view collections.</div>;
     case "environments":
-      return <div style={{ padding: "32px", color: "#64748b" }}>Environments — coming soon.</div>;
+      return selectedWorkspace
+        ? <EnvironmentManager key={selectedWorkspace.id} workspaceId={selectedWorkspace.id} />
+        : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to manage environments.</div>;
     case "history":
       return selectedWorkspace
         ? <HistorySection workspaceId={selectedWorkspace.id} />

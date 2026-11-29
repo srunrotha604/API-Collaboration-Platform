@@ -1,0 +1,544 @@
+# APIHub — Project Context
+
+> Read this at the start of every new session before writing any code.
+> Last updated: 2026-11-29
+
+---
+
+## What this project is
+
+APIHub is a **real-time API collaboration platform** (Postman-like). Teams share workspaces, build API collections, run HTTP requests live, manage environments with variable substitution, and see each other's presence in real time. There are two clients — a **web app** and a **desktop app** (Tauri) — sharing a single backend and shared TypeScript packages.
+
+---
+
+## Monorepo structure
+
+```
+API-Collaboration-Platform/
+├── apps/
+│   ├── web/                  # Next.js 16 — primary active client (browser)
+│   └── desktop/              # Tauri 2 + React (Vite) — desktop client
+├── packages/
+│   ├── api-client/           # @apihub/api-client  — typed HTTP service classes
+│   ├── types/                # @apihub/types        — shared TypeScript interfaces
+│   ├── ui/                   # @apihub/ui           — shared React components
+│   └── utils/                # @apihub/utils        — date, url, http-status helpers
+├── backend/
+│   └── src/ApiHub.Api/       # ASP.NET Core .NET 10 Web API
+├── docs/                     # Per-feature markdown docs
+├── docker-compose.yml        # MySQL 8.4 + Redis 7.4 + API + (optional pgAdmin)
+├── .env                      # gitignored — real local secrets
+└── .env.example              # committed — placeholder values only, NEVER real creds
+```
+
+---
+
+## Tech stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| Web app | Next.js 16.4.6, TypeScript, App Router | `apps/web` |
+| Desktop app | Tauri 2 + React 18 + Vite | `apps/desktop` |
+| Backend API | ASP.NET Core .NET 10, Minimal API | `backend/src/ApiHub.Api` |
+| ORM | EF Core **9.x** + Pomelo 9.0.0 | **Do NOT upgrade to EF Core 10 — Pomelo not compatible yet** |
+| Auth | ASP.NET Core Identity + JWT Bearer 9.0.0 | Tokens: 15 min access, 7 day refresh |
+| Database | MySQL 8.4 | Docker only in dev |
+| Cache / Presence | Redis 7.4, StackExchange.Redis 2.8.24 | |
+| Real-time | SignalR (built-in .NET — no extra package) | Hub: `/hubs/workspaces` |
+| Email | MailKit 4.7.1.1 | Gmail SMTP, workspace invitations only |
+| Desktop cache | SQLite via `@tauri-apps/plugin-sql` | 6-table schema in app data dir |
+| Desktop auth storage | OS keychain via `keyring` crate | Rust command: `secure_storage` |
+
+---
+
+## Running the project
+
+```bash
+# Start all infrastructure + backend in Docker
+docker compose up -d
+# API → http://localhost:5001  (mapped from container :8080)
+
+# Web dev server
+npm run dev --workspace=@apihub/web         # http://localhost:3000
+
+# Desktop dev server
+npm run dev --workspace=@apihub/desktop     # Tauri window opens
+
+# Backend (alternative to Docker, for local dotnet run)
+cd backend/src/ApiHub.Api && dotnet run     # listens on http://localhost:5072
+```
+
+**Port map:**
+- Web: `3000`
+- Backend (Docker): `5001` → `NEXT_PUBLIC_API_URL` / `VITE_API_URL` defaults: web uses `localhost:5072` (direct), desktop uses `localhost:5072`
+- MySQL: `3306`
+- Redis: `6379`
+
+**Environment variable files (never commit credentials):**
+- `.env` — Docker Compose secrets (MySQL password, JWT key, email credentials)
+- `backend/src/ApiHub.Api/appsettings.Local.json` — gitignored, overrides for local backend
+- `apps/web/.env` or `.env.local` — `NEXT_PUBLIC_API_URL=http://localhost:5072`
+- `apps/desktop/.env` — `VITE_API_URL=http://localhost:5072`
+
+---
+
+## Shared packages
+
+### `@apihub/types` — TypeScript interfaces
+
+| Type | Key fields |
+|---|---|
+| `Workspace` | id, name, slug, ownerId, createdAt, updatedAt |
+| `WorkspaceMember` | id, workspaceId, userId, email, displayName, role, joinedAt |
+| `WorkspaceRole` | `"Owner" \| "Admin" \| "Member"` |
+| `Collection` | id, workspaceId, name, description, createdByUserId, createdAt, updatedAt |
+| `CollectionFolder` | id, collectionId, parentFolderId, name, description, createdByUserId?, children?, createdAt, updatedAt |
+| `ApiRequestListItem` | id, collectionId, folderId, name, method, url, updatedAt |
+| `ApiRequest` | full request object — headers, queryParams, body, bodyType, formData, auth, version, etc. |
+| `HttpMethod` | `"GET" \| "POST" \| "PUT" \| "PATCH" \| "DELETE" \| "HEAD" \| "OPTIONS"` |
+| `Environment` | id, workspaceId, name, description, createdAt, updatedAt |
+| `EnvironmentVariable` | id, environmentId, name, value, isSecret, hasValue |
+
+### `@apihub/api-client` — Service classes
+
+Instantiated via `createApiClient({ baseUrl, onTokensUpdated, onUnauthorized })`. Returns:
+
+| Property | Service | Key methods |
+|---|---|---|
+| `authService` | `AuthService` | login, logout, register, refresh, confirmEmail, forgotPassword, resetPassword, me |
+| `authSession` | `AuthSession` | login, logout, getCurrentUser, clearSession |
+| `tokenManager` | `TokenManager` | setTokens, getTokens, clear |
+| `workspaceService` | `WorkspaceService` | list, create, get, update, delete, transferOwnership |
+| `workspaceMemberService` | `WorkspaceMemberService` | list, updateRole, remove, leave |
+| `workspaceInvitationService` | `WorkspaceInvitationService` | list, invite, accept, revoke |
+| `collectionService` | `CollectionService` | list, getById, create, update, delete, getFolders, createFolder, updateFolder, deleteFolder |
+| `requestService` | `RequestService` | listRoot, listByFolder, getById, create, update, delete |
+| `requestExecutionService` | `RequestExecutionService` | execute |
+| `requestHistoryService` | `RequestHistoryService` | list, getById, delete, export |
+| `collectionAnalyticsService` | `CollectionAnalyticsService` | getCollectionStats, getWorkspaceStats |
+| `environmentService` | `EnvironmentService` | list, get, create, update, delete, duplicate, setActive, getActive, import, export, preview resolution |
+| `environmentVariableService` | `EnvironmentVariableService` | list, create, update, delete, bulkUpdate, bulkDelete |
+
+### `@apihub/ui` — Shared React components
+
+| Export | Purpose |
+|---|---|
+| `AppLayout` | Main two-pane layout (sidebar + content) |
+| `WorkspaceSidebar` | Left nav (sections: overview, collections, environments, history, members, invitations, settings) |
+| `WorkspaceSwitcher` | Workspace dropdown at top of sidebar |
+| `AuthForm`, `RegisterForm`, `ConfirmEmailForm`, `ForgotPasswordForm`, `ResetPasswordForm`, `AuthNavigation` | Auth page forms |
+| `AuthLoading` | Full-screen loading spinner for auth init |
+| `ConfirmDialog` | Modal confirmation dialog with `destructive` prop |
+| `ThemeProvider`, `useTheme` | Light/dark/system theme management |
+| `Button` | Styled button with variants |
+
+### `@apihub/utils`
+
+`date.ts`, `url.ts`, `http-status.ts`, `duration.ts`, `debounce.ts`
+
+---
+
+## Web app (`apps/web`)
+
+### Routes
+
+| Route | File | Purpose |
+|---|---|---|
+| `/` | `app/page.tsx` | Landing / redirect to workspaces |
+| `/login` | `app/login/page.tsx` | Login form (uses `@apihub/ui` `AuthForm`) |
+| `/register` | `app/register/page.tsx` | Registration |
+| `/confirm-email` | `app/confirm-email/page.tsx` | Email confirmation with token from URL |
+| `/forgot-password` | `app/forgot-password/page.tsx` | Forgot password |
+| `/reset-password` | `app/reset-password/page.tsx` | Reset password with token |
+| `/accept-invitation` | `app/accept-invitation/page.tsx` | Accept workspace invite (redirects to login if not authed, stores token in sessionStorage) |
+| `/workspaces` | `app/workspaces/page.tsx` | Main app shell — all workspace features |
+
+### Web app providers
+
+| Provider | File | Provides |
+|---|---|---|
+| `AuthProvider` | `providers/AuthProvider.tsx` | `useAuth()` → `{ user, loading, login, logout }` — restores session from `localStorage` refresh token on page load |
+| `WorkspaceProvider` | `providers/WorkspaceProvider.tsx` | `useWorkspace()` → workspaces list, selectedWorkspace, members, roles, reload helpers — persists selected workspace ID in `localStorage` |
+| `ThemeProvider` | (from `@apihub/ui`) | `useTheme()` → theme toggle |
+
+### Web API client (`src/lib/api.ts`)
+
+Single exported singleton. All service instances exported from here:
+```ts
+workspaceService, workspaceMemberService, workspaceInvitationService,
+collectionService, requestService, requestExecutionService,
+requestHistoryService, collectionAnalyticsService,
+environmentService, environmentVariableService
+```
+Refresh token stored in `localStorage` key `apihub:refresh_token`.
+Unauthorized handler redirects to `/login?session=expired`.
+
+### Web SignalR (`src/lib/signalr/`)
+
+| File | Purpose |
+|---|---|
+| `workspace-connection.ts` | Creates `HubConnection` to `/hubs/workspaces` with exponential backoff reconnect |
+| `workspace-manager.ts` | Manages connection lifecycle per workspace |
+| `workspace-sync.ts` | `joinWorkspace`, `leaveWorkspace`, `WorkspaceUserPresence` type |
+
+### Workspace permissions helper (`src/lib/workspace-permissions.ts`)
+
+Client-side UX helpers (backend enforces the real rules):
+- `canManageMembers(role)` → Owner or Admin
+- `canChangeRole(role)` → Owner only
+- `canRemoveMember(currentRole, targetRole, isCurrentUser)` → Owner removes non-owners; Admin removes Members
+- `canLeaveWorkspace(role)` → non-Owner
+- `canDeleteWorkspace(role)` → Owner only
+
+### Web app features (`src/features/`)
+
+**`workspace/`**
+- `WorkspaceOverview.tsx` — workspace summary card
+- `WorkspaceSettings.tsx` — rename, transfer ownership, delete workspace
+- `WorkspaceMembers.tsx` — member list, role changes, remove, invite link
+- `WorkspaceInvitations.tsx` — pending invitations list, revoke
+
+**`collections/`**
+- `CollectionExplorer.tsx` — full collection/folder/request tree with CRUD, lazy loading, URL navigation, search/filter
+- `CollectionAnalyticsDashboard.tsx` — collection execution analytics
+
+**`history/`**
+- `HistorySection.tsx` — select collection + request → view history
+- `RequestHistoryPanel.tsx` — history list for a request
+- `HistoryTimeline.tsx` — timeline visualization
+- `HistoryComparisonView.tsx` — diff two history entries
+- `HistoryDurationChart.tsx` — response time chart
+- `SlowRequestPanel.tsx` — slow request detection panel
+
+**`requests/`**
+- `RequestExecutionPane.tsx` — Send button, loading state, response viewer (Body/Headers/Details tabs), copy body, truncation handling; `key={requestId}` in CollectionExplorer resets state on request switch
+**`environments/`**
+- `EnvironmentManager.tsx` — two-pane layout: environment list sidebar (create, rename, duplicate, delete, set-active) + variable editor (key/value table, secret toggle, eye reveal, bulk save). `key={workspaceId}` for workspace switch protection.
+
+### Collection explorer details (Step 325 — complete)
+
+- **URL navigation**: selecting a request writes `?cid=<collectionId>&request=<requestId>`
+- **Refresh restore**: on mount, reads URL params → `requestService.getById` → restores selection; 404 silently clears params
+- **Cross-workspace**: `key={workspaceId}` on the component forces remount; stale params from old workspace get 404 and are cleared
+- **Search/filter**: client-side — filters collections by name and loaded requests by name/method/URL
+- **Lazy load**: collection content (tree + root requests) on first expand; folder requests on first folder expand
+- **Supported**: CRUD for collections, nested folders (unlimited depth), requests
+
+### Key history / comparison utilities
+
+- `src/lib/history-comparison.ts` — diff logic for comparing two history entries
+- `src/lib/history-export.ts` — export history as CSV
+- `src/lib/slow-request.ts` — slow request detection logic
+- `src/lib/slow-request-settings.ts` — settings for slow request threshold
+
+---
+
+## Desktop app (`apps/desktop`)
+
+Built with Tauri 2 + React 18 + Vite. More complete than the web app — has full request execution, environments, real-time sync, offline mode.
+
+### Context tree in `App.tsx` (outermost → innermost)
+
+```
+NetworkProvider
+  NotificationProvider (SignalR notification hub)
+    PresenceProvider (SignalR presence)
+      WorkspaceProvider
+        WorkspaceSyncProvider
+          SyncManagerProvider
+            CommandProvider
+              KeyboardShortcutsProvider
+                SettingsProvider
+                  NavigationProvider
+```
+
+### Desktop features
+
+**Auth**
+- `features/auth/LoginPage.tsx` — login form
+- `features/auth/DesktopAuthScreen.tsx` — auth wrapper
+- `lib/desktop-auth.ts` — Tauri-specific auth helpers
+- `lib/secure-storage.ts` — OS keychain via Rust `keyring` for refresh token storage
+
+**Workspaces**
+- `features/workspace/WorkspacePage.tsx` — main workspace shell
+- `features/workspaces/WorkspaceOverview.tsx`, `WorkspaceMembers.tsx`, `WorkspaceMemberManagement.tsx`, `WorkspaceSettings.tsx`, `WorkspaceInvitations.tsx`, `AcceptInvitation.tsx`, `CreateWorkspaceForm.tsx`, `InviteMemberForm.tsx`
+
+**Collections**
+- `components/collections/CollectionExplorer.tsx` — full collection tree with real-time sync, offline mode
+- `components/collections/FolderTree.tsx`, `RequestList.tsx`, `CreateItemForm.tsx`
+- `components/collections/CollectionIO.tsx` — import/export UI
+- `components/collections/CollectionAnalyticsDashboard.tsx`, `ExecutionTimeSeriesChart.tsx`, `PerformanceRegressionSection.tsx`
+- `lib/collection-io.ts` — Postman collection import/export logic
+- `lib/postman.ts` — Postman format serialization
+
+**Requests**
+- `components/requests/RequestEditor.tsx` — full request editor (tabs: params, headers, body, auth); conflict detection, concurrent edit banner
+- `components/requests/BodyEditor.tsx` — body input (JSON, form-data, raw, binary, x-www-form-urlencoded)
+- `components/requests/KeyValueEditor.tsx` — reusable key-value table (headers, params, form fields)
+- `components/requests/HighlightedUrlInput.tsx` — URL bar with environment variable highlighting
+- `components/requests/ResponseViewer.tsx` — response display (status, headers, body, timing)
+- `components/requests/RequestHistoryPanel.tsx`, `HistoryTimeline.tsx`, `HistoryComparisonView.tsx`, `HistoryDurationChart.tsx`, `SlowRequestPanel.tsx`
+
+**Environments**
+- `components/environments/EnvironmentManager.tsx` — full environment + variable CRUD, active env selection, Postman import, variable resolution preview
+
+**Real-time sync (Steps 304–309)**
+
+| File | Purpose |
+|---|---|
+| `collaboration/workspace-sync.service.ts` | `WorkspaceSyncService` — singleton SignalR hub manager; `setWorkspace`, `onStatus`, `onEvent`, `onReconnected`, `trackSave` (10s echo suppression) |
+| `collaboration/sync.types.ts` | `SyncEvent` discriminated union (12 event types), `SyncStatus` |
+| `collaboration/sync-event-handler.ts` | `routeSyncEvent()` dispatcher |
+| `collaboration/presence.service.ts` | Presence state management |
+| `collaboration/presence-connection.ts` | Presence SignalR connection |
+| `contexts/WorkspaceSyncContext.tsx` | `useWorkspaceSync()` |
+| `contexts/PresenceContext.tsx` | `usePresence()` |
+| `services/sync/sync-manager.service.ts` | Queues and serializes outbound sync operations, out-of-order guard, `runInTransaction` for SQLite |
+| `services/sync/conflict-resolution.service.ts` | Detects, stores, resolves conflicts per userId |
+| `components/sync/ConflictResolutionDialog.tsx` | UI for showing local vs server diff and resolving |
+| `components/sync/SyncStatusBar.tsx` | Sync status display in header |
+
+**Network & Offline (Steps 305–306)**
+
+| File | Purpose |
+|---|---|
+| `network/network-monitor.ts` | Wraps `window online/offline` events |
+| `network/network.service.ts` | Pings `/health/live` every 30s to detect server unavailability |
+| `contexts/NetworkContext.tsx` | `useNetwork()` → `networkStatus`, `connectivityMode` (`"online" \| "offline-readonly"`) |
+| `components/network/NetworkStatusIndicator.tsx` | Banner shown when server unreachable |
+| `components/network/OfflineBanner.tsx` | "Showing cached data" banner in offline mode |
+
+**SQLite Offline Cache (Step 306)**
+
+| File | Purpose |
+|---|---|
+| `cache/cache.service.ts` | Raw SQLite CRUD via `@tauri-apps/plugin-sql`; `closeDatabase()` for safe restore |
+| `cache/cache-manager.ts` | High-level: `saveWorkspaces`, `saveCollections`, `saveFolders`, `saveRequests`, `getFullRequest`, `clearUserCache` |
+| `cache/cache.types.ts` | Cache entity types |
+
+6-table schema: `cached_workspaces`, `cached_collections`, `cached_folders`, `cached_requests_list`, `cached_requests_full`, `cache_meta`.
+DB file: `{appDataDir}/apihub_cache.db`. Sensitive data (tokens, secret variable values) never cached.
+
+**Data Integrity & Backup (Step 309 follow-up)**
+
+| File | Purpose |
+|---|---|
+| `services/storage/data-integrity.service.ts` | `PRAGMA integrity_check`, stats, verify, repair, record check results |
+| `services/storage/cache-backup.service.ts` | `VACUUM INTO` hot backups, list, verify, restore (preserves pre-restore as `.pre_restore`) |
+| `services/storage/migration-manager.service.ts` | SQLite schema migration management |
+| `components/settings/DataRecoverySettings.tsx` | UI: health badge, backup list, run-check/create/verify/restore/delete |
+
+**Settings**
+
+Sections: General, Appearance (light/dark/system + accent color), Editor (font size, tab size, word wrap, minimap), Requests (follow redirects, timeout, response preview limit), Updates (stable/beta/dev channel, auto-check), Keyboard Shortcuts, Performance Diagnostics, Data Recovery, About.
+
+**Other desktop features**
+- `components/commands/CommandPalette.tsx` — global command palette
+- `components/search/GlobalSearch.tsx` — global search across workspace
+- `components/collaboration/WorkspacePresence.tsx`, `PresenceAvatar.tsx`, `TypingIndicator.tsx` — presence UI
+- `lib/deep-link.ts` — Tauri deep link handling (for invitation links etc.)
+- `lib/keyboard-shortcuts.ts` — keyboard shortcut definitions
+- `services/app/update.service.ts` — app auto-update via `tauri-plugin-updater`
+- `services/app/app-info.service.ts` — version info
+- `services/diagnostics/performance-monitor.service.ts` — FPS/memory diagnostics
+
+### Tauri Rust commands (`src-tauri/src/lib.rs`)
+
+| Command | Purpose |
+|---|---|
+| `secure_storage::save_refresh_token` | Save to OS keychain |
+| `secure_storage::get_refresh_token` | Read from OS keychain |
+| `get_app_data_dir` | Returns app data directory path |
+| `ensure_dir` | Creates directory if missing |
+| `get_file_info` | File metadata (size, modified) |
+| `list_backup_files` | List backup files by extension in a dir |
+| `copy_file_safe` | Safe file copy (validates within app dir) |
+| `delete_file` | Delete a file (validates within app dir) |
+| `save_file` | Write string content to a file |
+
+Plugins: `tauri-plugin-sql`, `tauri-plugin-autostart`, `tauri-plugin-deep-link`, `tauri-plugin-updater`, `tauri-plugin-opener`
+
+---
+
+## Backend (`backend/src/ApiHub.Api`)
+
+### Module structure
+
+```
+Modules/
+├── Identity/      — auth endpoints + user management
+├── Workspaces/    — workspaces, members, invitations, notifications
+├── Collections/   — collections, folders, requests, execution, analytics, tags, files
+├── Environments/  — environments, variables, resolution, change history
+└── Realtime/      — SignalR hub, presence, event publisher
+```
+
+### Identity module
+
+**Endpoints** (`/api/v1/auth/*`):
+- `POST /auth/login` — returns access token + refresh token
+- `POST /auth/register` — creates user; **in Development: auto-confirms email immediately**
+- `POST /auth/refresh` — exchange refresh token for new access token
+- `POST /auth/logout` — revoke refresh token
+- `GET /auth/me` — current user info
+- `POST /auth/confirm-email` — confirm email with token
+- `POST /auth/forgot-password` — send reset email
+- `POST /auth/reset-password` — reset with token
+
+**Key services:**
+- `TokenService` — generates JWT (15 min), reads from `JwtSettings`
+- `RefreshTokenService` — generates 7-day refresh tokens, tracks family (rotation-based revocation)
+- `CurrentUserService` — extracts user from JWT claims
+
+**JWT config:** reads from `access_token` query string too (for SignalR connections). `RequireConfirmedEmail = true`.
+
+### Workspaces module
+
+**Endpoints** (`/api/v1/workspaces/*`):
+- CRUD for workspaces (Owner only: update, delete, transfer ownership)
+- Member management: list, update role (Owner: any role; Admin: Members only), remove, leave
+- Invitations: list, invite (sends email), accept, revoke
+- Notifications: list, mark-read, mark-all-read, delete
+
+**Key services:**
+- `WorkspaceService` — workspace CRUD, ownership transfer
+- `WorkspaceAuthorizationService` — role-based access checks
+- `WorkspaceInvitationService` — invite token generation + accept logic (checks `EmailConfirmed`, email match)
+- `WorkspaceInvitationTokenService` — SHA-256 token hashing
+- `WorkspaceNotificationService` — in-app notifications
+- `WorkspaceActivityService` — activity log
+
+**Roles:** Owner > Admin > Member. Owners can do everything. Admins can manage Members. Members can only read.
+
+### Collections module
+
+**Endpoints:**
+- Collections CRUD: `GET/POST /workspaces/{id}/collections`, `GET/PUT/DELETE /collections/{id}`
+- Folders: `GET .../folders/tree`, `POST/PUT/DELETE .../folders/{id}`
+- Requests: `GET .../requests` (paginated), `GET .../requests/root`, `GET .../requests/folder/{fid}`, `GET/POST/PUT/DELETE .../requests/{id}`, `PATCH .../requests/{id}/move`, `PATCH .../requests/{id}/reorder`, `POST .../requests/{id}/duplicate`
+- Request search: `GET .../requests?search=&method=&page=&pageSize=`
+- Execution: `POST .../requests/{id}/execute`
+- History: `GET/DELETE .../requests/{id}/history`, `GET .../history/csv`
+- Tags: `GET/POST/PUT/DELETE .../tags`, `POST .../requests/{id}/tags`
+- File attachments: `POST/DELETE .../requests/{id}/files`
+- Binary files: `POST/DELETE .../requests/{id}/binary`
+- Examples: `GET/POST/PUT/DELETE .../requests/{id}/examples`
+- Analytics: `GET .../collections/{id}/analytics`, `GET .../workspaces/{id}/analytics`
+
+**Key services:**
+- `CollectionService`, `CollectionFolderService`, `ApiRequestService`
+- `HttpRequestExecutionService` — sends the actual HTTP request on behalf of the user
+- `IOutboundRequestPolicy` / `PublicOutboundRequestPolicy` — controls which URLs can be targeted
+- `RequestHistoryService`, `RequestHistoryCsvExporter`, `RequestHistoryCleanupService`
+- `ApiRequestTagService`, `ApiRequestTagAssignmentService`
+- `ApiRequestExampleService` — saved request/response examples
+- `ApiRequestFileStorageService` — file attachment storage
+- `CollectionExecutionAnalyticsService`, `WorkspaceExecutionAnalyticsService`
+
+### Environments module
+
+Rich environment system with variable resolution, change tracking, diagnostics.
+
+**Endpoints** (`/api/v1/workspaces/{id}/environments/*`):
+- CRUD + duplicate
+- Variables CRUD + bulk update + bulk delete
+- Active environment: `GET/PUT .../active`
+- Change history: `GET .../history`
+- Variable usage: `GET .../variables/usage`
+- Unresolved variables: `GET .../unresolved`
+- Resolution preview: `POST .../preview`
+- Import/export (Postman format)
+- Diagnostics: `GET .../diagnostics`
+- Dependency scan: `GET .../dependencies`
+
+**Key services:**
+- `EnvironmentService`, `EnvironmentVariableService`, `ActiveEnvironmentService`
+- `VariableResolutionService` — resolves `{{variable}}` in URLs, headers, body
+- `EnvironmentResolutionContext` / `EnvironmentResolutionContextFactory`
+- `EnvironmentSecretService` — handles secret variable masking
+- `EnvironmentImportExportService` — Postman environment format
+- `EnvironmentChangeLogService`, `EnvironmentChangeHistoryCleanupService`
+- `EnvironmentDependencyScanner`, `EnvironmentVariableUsageService`
+- `UnresolvedVariableService`
+
+### Realtime module
+
+- `WorkspaceHub.cs` — SignalR hub at `/hubs/workspaces`. Methods: `JoinWorkspace`, `LeaveWorkspace`, `GetOnlineUsers`
+- `WorkspaceEventPublisher` — publishes events to group (collection changed, request updated, etc.)
+- `WorkspacePresenceService` — tracks who is in which workspace
+- `WorkspaceConnectionTracker` — maps connection IDs to users
+
+### Infrastructure & Configuration
+
+| File | Purpose |
+|---|---|
+| `Configuration/JwtSettings.cs` | JWT key, issuer, audience |
+| `Configuration/EmailSettings.cs` | SMTP config; `IsConfigured` guards on SenderAddress + Password |
+| `Infrastructure/SmtpEmailService.cs` | MailKit Gmail SMTP; `CheckCertificateRevocation = false` for macOS |
+| `Infrastructure/IEmailService.cs` | Interface: `SendWorkspaceInvitationAsync` |
+| `Infrastructure/CorrelationIdMiddleware.cs` | Request correlation ID |
+| `Program.cs` | Full service registration, middleware pipeline, loads `appsettings.Local.json` |
+
+**Email credential locations:**
+- Local dev: `appsettings.Local.json` (gitignored)
+- Docker: `.env` → `Email__*` double-underscore env vars in `docker-compose.yml`
+- `appsettings.Development.json` is git-tracked — credentials must NOT go there
+
+---
+
+## Important rules
+
+1. **EF Core 9.x — do not upgrade to 10.** Pomelo.EntityFrameworkCore.MySql is not yet compatible.
+2. **Never commit credentials.** `.env` and `appsettings.Local.json` are gitignored. `.env.example` must have placeholder values only.
+3. **Dev email confirmation.** `IdentityEndpoints.cs` auto-confirms email in `IsDevelopment()`. New dev users can log in immediately after registering.
+4. **MailKit + macOS.** `SmtpEmailService.cs` has `client.CheckCertificateRevocation = false` to prevent SSL handshake failures.
+5. **SignalR JWT.** Token read from `access_token` query string — required for browser WebSocket connections.
+6. **Next.js 16 navigation.** Use `useSearchParams`, `useRouter`, `usePathname` from `next/navigation` (NOT `next/router`).
+7. **Invitation acceptance rules.** Invited user must: (a) have an account, (b) `EmailConfirmed = true`, (c) be logged in, (d) logged-in email must match invitation email exactly. 403 if any check fails.
+8. **Workspace roles are enforced on backend.** Client-side role helpers in `workspace-permissions.ts` are UX only.
+9. **Desktop offline mode.** `connectivityMode === "offline-readonly"` disables all mutations, shows cached data with stale banner. Never auto-overwrite unsaved editor content.
+10. **SQLite VACUUM INTO.** Used for desktop backups — consistent hot backup with no downtime or file locking.
+
+---
+
+## Step completion status (as of 2026-11-29)
+
+### Web app
+| Step | Description | Status |
+|---|---|---|
+| 324 | Team collaboration — member management, invitation UI | ✅ Complete |
+| 325 | Collection management — explorer, CRUD, URL nav, search, refresh restore | ✅ Complete |
+| 326 | Request editor — full editing (params, headers, body, auth) | ⏳ Pending |
+| 327 | Request execution and response viewer — Send button, Body/Headers/Details tabs | ✅ Complete |
+| 328 | Environment management — CRUD, variables, secret masking, active env selection | ✅ Complete |
+
+### Desktop app
+| Step | Description | Status |
+|---|---|---|
+| 304 | Real-time collection & request sync (12 event types) | ✅ Complete |
+| 305 | Offline detection & network recovery | ✅ Complete |
+| 306 | Offline read-only mode + SQLite cache | ✅ Complete |
+| 309 | Conflict & cache consistency handling | ✅ Complete |
+
+---
+
+## Docs index
+
+```
+docs/
+├── architecture/
+├── database/
+├── web/
+│   ├── web-authentication.md
+│   ├── web-workspace-management.md
+│   ├── web-team-collaboration.md
+│   ├── web-collection-management.md   ← Step 325 details
+│   ├── web-request-execution.md       ← Step 327 details
+│   ├── web-environment-management.md  ← Step 328 details
+│   ├── web-application-audit.md
+│   └── web-architecture-review.md
+└── desktop/
+    ├── desktop-feature-completion.md
+    └── desktop-known-limitations.md
+```

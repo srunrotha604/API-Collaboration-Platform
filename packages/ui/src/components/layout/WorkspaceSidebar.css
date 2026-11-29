@@ -13,7 +13,7 @@
   margin-bottom: 28px;
   font-size: 18px;
   font-weight: 700;
-  color: var(--foreground, #f8fafc);
+  color: var(--sidebar-fg, #f8fafc);
   letter-spacing: -0.3px;
 }
 

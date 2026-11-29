@@ -6,10 +6,12 @@ import { requestHistoryService } from "@/lib/api";
 import { formatDuration, formatDateTime, timeAgo, getHttpStatusLabel } from "@apihub/utils";
 import { HistoryComparisonView } from "./HistoryComparisonView";
 import {
+  downloadBlob,
   downloadHistoryFile,
   exportHistoryCsv,
   exportHistoryJson,
 } from "@/lib/history-export";
+import { ConfirmDialog } from "@apihub/ui";
 import { HistoryTimeline } from "./HistoryTimeline";
 import { HistoryDurationChart } from "./HistoryDurationChart";
 import { SlowRequestPanel } from "./SlowRequestPanel";
@@ -42,6 +44,7 @@ export function RequestHistoryPanel({
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -96,9 +99,7 @@ export function RequestHistoryPanel({
   }
 
   async function handleDelete(historyId: string) {
-    const confirmed = window.confirm("Delete this execution history entry?");
-    if (!confirmed) return;
-
+    setDeleteConfirmId(null);
     setDeletingId(historyId);
     setActionError(null);
 
@@ -151,34 +152,70 @@ export function RequestHistoryPanel({
   }
 
   async function handleExportJson() {
-    if (!history?.items.length) return;
+    if (!history?.totalCount) return;
+    setExportMessage("Exporting…");
     try {
-      const filename = await downloadHistoryFile(
-        exportHistoryJson(history.items),
-        `apihub-history-${requestId}.json`,
-        "application/json"
+      const activeFilters = {
+        method: filters.method || undefined,
+        statusCode: filters.statusCode,
+        isSuccessful: filters.isSuccessful,
+        from: filters.from ? `${filters.from}T00:00:00.000Z` : undefined,
+        to: filters.to ? `${filters.to}T23:59:59.999Z` : undefined,
+      };
+      const blob = await requestHistoryService.exportJsonBlob(
+        workspaceId, collectionId, requestId, activeFilters
       );
-      setExportMessage(`Downloaded: ${filename}`);
+      downloadBlob(blob, `apihub-history-${requestId}.json`);
+      setExportMessage(`Downloaded JSON (up to 5000 records with active filters)`);
       setTimeout(() => setExportMessage(null), 4000);
-    } catch (err) {
-      setExportMessage(err instanceof Error ? err.message : "Export failed.");
-      setTimeout(() => setExportMessage(null), 4000);
+    } catch {
+      // Fallback to client-side page export if server-side fails
+      try {
+        const filename = await downloadHistoryFile(
+          exportHistoryJson(history?.items ?? []),
+          `apihub-history-${requestId}.json`,
+          "application/json"
+        );
+        setExportMessage(`Downloaded current page: ${filename}`);
+        setTimeout(() => setExportMessage(null), 4000);
+      } catch (err2) {
+        setExportMessage(err2 instanceof Error ? err2.message : "Export failed.");
+        setTimeout(() => setExportMessage(null), 4000);
+      }
     }
   }
 
   async function handleExportCsv() {
-    if (!history?.items.length) return;
+    if (!history?.totalCount) return;
+    setExportMessage("Exporting…");
     try {
-      const filename = await downloadHistoryFile(
-        exportHistoryCsv(history.items),
-        `apihub-history-${requestId}.csv`,
-        "text/csv"
+      const activeFilters = {
+        method: filters.method || undefined,
+        statusCode: filters.statusCode,
+        isSuccessful: filters.isSuccessful,
+        from: filters.from ? `${filters.from}T00:00:00.000Z` : undefined,
+        to: filters.to ? `${filters.to}T23:59:59.999Z` : undefined,
+      };
+      const blob = await requestHistoryService.exportCsvBlob(
+        workspaceId, collectionId, requestId, activeFilters
       );
-      setExportMessage(`Downloaded: ${filename}`);
+      downloadBlob(blob, `apihub-history-${requestId}.csv`);
+      setExportMessage(`Downloaded CSV (up to 5000 records with active filters)`);
       setTimeout(() => setExportMessage(null), 4000);
-    } catch (err) {
-      setExportMessage(err instanceof Error ? err.message : "Export failed.");
-      setTimeout(() => setExportMessage(null), 4000);
+    } catch {
+      // Fallback to client-side page export if server-side fails
+      try {
+        const filename = await downloadHistoryFile(
+          exportHistoryCsv(history?.items ?? []),
+          `apihub-history-${requestId}.csv`,
+          "text/csv"
+        );
+        setExportMessage(`Downloaded current page: ${filename}`);
+        setTimeout(() => setExportMessage(null), 4000);
+      } catch (err2) {
+        setExportMessage(err2 instanceof Error ? err2.message : "Export failed.");
+        setTimeout(() => setExportMessage(null), 4000);
+      }
     }
   }
 
@@ -340,6 +377,17 @@ export function RequestHistoryPanel({
         );
       })()}
 
+      {deleteConfirmId && (
+        <ConfirmDialog
+          title="Delete execution"
+          description="Delete this history entry? This cannot be undone."
+          confirmLabel="Delete"
+          destructive
+          onConfirm={() => void handleDelete(deleteConfirmId)}
+          onCancel={() => setDeleteConfirmId(null)}
+        />
+      )}
+
       {statistics && (
         <div className="history-statistics">
           <div className="history-stat-card">
@@ -413,7 +461,7 @@ export function RequestHistoryPanel({
           item={item}
           expanded={expandedId === item.id}
           onToggle={() => toggleExpanded(item.id)}
-          onDelete={() => void handleDelete(item.id)}
+          onDeleteRequest={() => setDeleteConfirmId(item.id)}
           deleting={deletingId === item.id}
           selectedForComparison={selectedForComparison.includes(item.id)}
           onCompareSelect={() => toggleComparisonSelection(item.id)}
@@ -423,14 +471,14 @@ export function RequestHistoryPanel({
       <div className="history-export-actions">
         <button
           type="button"
-          disabled={!history?.items.length}
+          disabled={!history?.totalCount}
           onClick={() => void handleExportJson()}
         >
           Export JSON
         </button>
         <button
           type="button"
-          disabled={!history?.items.length}
+          disabled={!history?.totalCount}
           onClick={() => void handleExportCsv()}
         >
           Export CSV
@@ -471,13 +519,13 @@ interface HistoryItemProps {
   item: RequestHistoryResponse;
   expanded: boolean;
   onToggle: () => void;
-  onDelete: () => void;
+  onDeleteRequest: () => void;
   deleting: boolean;
   selectedForComparison: boolean;
   onCompareSelect: () => void;
 }
 
-function HistoryItem({ item, expanded, onToggle, onDelete, deleting, selectedForComparison, onCompareSelect }: HistoryItemProps) {
+function HistoryItem({ item, expanded, onToggle, onDeleteRequest, deleting, selectedForComparison, onCompareSelect }: HistoryItemProps) {
   return (
     <article className="rhp__item">
       <button type="button" className="rhp__item-summary" onClick={onToggle}>
@@ -574,7 +622,7 @@ function HistoryItem({ item, expanded, onToggle, onDelete, deleting, selectedFor
             <button
               type="button"
               className="history-delete-button"
-              onClick={onDelete}
+              onClick={onDeleteRequest}
               disabled={deleting}
             >
               {deleting ? "Deleting..." : "Delete execution"}

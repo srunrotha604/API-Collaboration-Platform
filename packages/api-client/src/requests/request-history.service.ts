@@ -78,6 +78,53 @@ export class RequestHistoryService {
     );
   }
 
+  getById(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string,
+    historyId: string
+  ): Promise<RequestHistoryResponse> {
+    return this.api.get<RequestHistoryResponse>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/${historyId}`
+    );
+  }
+
+  exportCsvBlob(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string,
+    filters: Omit<RequestHistoryQuery, "page" | "pageSize"> = {}
+  ): Promise<Blob> {
+    const params = new URLSearchParams();
+    if (filters.method) params.set("method", filters.method);
+    if (filters.statusCode !== undefined) params.set("statusCode", String(filters.statusCode));
+    if (filters.isSuccessful !== undefined) params.set("isSuccessful", String(filters.isSuccessful));
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    const qs = params.toString();
+    return this.api.getBlob(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/export/csv${qs ? `?${qs}` : ""}`
+    );
+  }
+
+  exportJsonBlob(
+    workspaceId: string,
+    collectionId: string,
+    requestId: string,
+    filters: Omit<RequestHistoryQuery, "page" | "pageSize"> = {}
+  ): Promise<Blob> {
+    const params = new URLSearchParams();
+    if (filters.method) params.set("method", filters.method);
+    if (filters.statusCode !== undefined) params.set("statusCode", String(filters.statusCode));
+    if (filters.isSuccessful !== undefined) params.set("isSuccessful", String(filters.isSuccessful));
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    const qs = params.toString();
+    return this.api.getBlob(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}/history/export/json${qs ? `?${qs}` : ""}`
+    );
+  }
+
   async deleteOne(
     workspaceId: string,
     collectionId: string,

@@ -111,13 +111,18 @@ public static class IdentityEndpoints
             var confirmationToken =
                 await userManager.GenerateEmailConfirmationTokenAsync(user);
 
+            // In Development, auto-confirm so testers can login and accept invitations immediately
+            if (env.IsDevelopment())
+            {
+                await userManager.ConfirmEmailAsync(user, confirmationToken);
+            }
+
             return Results.Created("/api/v1/auth/register", new
             {
-                userId            = user.Id,
-                email             = user.Email,
-                displayName       = user.DisplayName,
-                createdAt         = user.CreatedAt,
-                confirmationToken = env.IsDevelopment() ? confirmationToken : null
+                userId      = user.Id,
+                email       = user.Email,
+                displayName = user.DisplayName,
+                createdAt   = user.CreatedAt,
             });
         })
         .WithName("RegisterUser")

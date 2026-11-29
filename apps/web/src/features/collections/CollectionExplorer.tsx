@@ -2,9 +2,13 @@
 
 import "./CollectionExplorer.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Collection, CollectionFolder, ApiRequestListItem, HttpMethod } from "@apihub/types";
 import { collectionService, requestService } from "@/lib/api";
+import { RequestExecutionPane } from "@/features/requests/RequestExecutionPane";
 import { ConfirmDialog } from "@apihub/ui";
+import { exportCollection, importCollectionFromFile } from "@/lib/collection-io";
+import type { ImportProgress } from "@/lib/collection-io";
 
 // ── Tree helpers ──────────────────────────────────────────────────────────────
 
@@ -93,6 +97,10 @@ interface SelectedRequest {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +110,12 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   const [data, setData] = useState<Record<string, CollectionData>>({});
 
   const [selected, setSelected] = useState<SelectedRequest | null>(null);
+
+  // Search/filter
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // URL restore — runs once after collections finish loading
+  const restoredRef = useRef(false);
 
   // Inline editing
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -133,6 +147,11 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   const [newReqUrl, setNewReqUrl] = useState("");
   const [savingReq, setSavingReq] = useState(false);
 
+  // ── Collection import / export ──────────────────────────────────────────────
+  const [ioProgress, setIoProgress] = useState<string | null>(null);
+  const [ioError, setIoError] = useState<string | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
+
   // ── Load collections ────────────────────────────────────────────────────────
 
   const load = useCallback(async () => {
@@ -149,6 +168,57 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   }, [workspaceId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // ── URL restore: once collections are loaded, restore selected request from URL ──
+
+  useEffect(() => {
+    if (loading || restoredRef.current) return;
+    restoredRef.current = true;
+
+    const cid = searchParams.get("cid");
+    const rid = searchParams.get("request");
+    if (!cid || !rid) return;
+
+    async function restore() {
+      try {
+        const req = await requestService.getById(workspaceId, cid!, rid!);
+        const col = collections.find((c) => c.id === cid);
+        if (!col) {
+          // Collection not in this workspace
+          router.replace(pathname, { scroll: false });
+          return;
+        }
+        setSelected({
+          request: {
+            id: req.id,
+            collectionId: req.collectionId,
+            folderId: req.folderId,
+            name: req.name,
+            method: req.method,
+            url: req.url,
+            updatedAt: req.updatedAt,
+          },
+          collectionId: cid!,
+          collectionName: col.name,
+        });
+        // Expand the collection so the user can see context
+        setExpanded((prev) => { const n = new Set(prev); n.add(cid!); return n; });
+        void loadCollectionContent(cid!);
+      } catch {
+        // Request deleted or doesn't belong to this workspace — clear URL
+        router.replace(pathname, { scroll: false });
+      }
+    }
+    void restore();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
+
+  // ── Select request and write URL ────────────────────────────────────────────
+
+  function selectRequest(req: ApiRequestListItem, collectionId: string, collectionName: string) {
+    setSelected({ request: req, collectionId, collectionName });
+    router.replace(`${pathname}?cid=${encodeURIComponent(collectionId)}&request=${encodeURIComponent(req.id)}`, { scroll: false });
+  }
 
   // ── Load collection content when first expanded ─────────────────────────────
 
@@ -361,7 +431,10 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
         setCollections((prev) => prev.filter((c) => c.id !== deleteTarget.id));
         setData((prev) => { const n = { ...prev }; delete n[deleteTarget.id]; return n; });
         setExpanded((prev) => { const n = new Set(prev); n.delete(deleteTarget.id); return n; });
-        if (selected?.collectionId === deleteTarget.id) setSelected(null);
+        if (selected?.collectionId === deleteTarget.id) {
+          setSelected(null);
+          router.replace(pathname, { scroll: false });
+        }
       } else if (deleteTarget.type === "folder") {
         await collectionService.deleteFolder(workspaceId, deleteTarget.collectionId, deleteTarget.id);
         setData((prev) => {
@@ -387,23 +460,51 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
             },
           };
         });
-        if (selected?.request.id === deleteTarget.id) setSelected(null);
+        if (selected?.request.id === deleteTarget.id) {
+          setSelected(null);
+          router.replace(pathname, { scroll: false });
+        }
       }
     } catch { /* silent */ }
     setDeleting(false);
     setDeleteTarget(null);
   }
 
+  // ── Search filter ───────────────────────────────────────────────────────────
+
+  const q = searchQuery.trim().toLowerCase();
+
+  const filteredCollections = q
+    ? collections.filter((col) => {
+        if (col.name.toLowerCase().includes(q)) return true;
+        const colData = data[col.id];
+        if (!colData?.loaded) return false;
+        if (colData.rootRequests.some((r) =>
+          r.name.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || r.url.toLowerCase().includes(q)
+        )) return true;
+        return Object.values(colData.folderRequests).some((reqs) =>
+          reqs?.some((r) =>
+            r.name.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || r.url.toLowerCase().includes(q)
+          )
+        );
+      })
+    : collections;
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   function renderRequests(reqs: ApiRequestListItem[], colId: string, colName: string, depth: number) {
-    return reqs.map((r) => (
+    const visible = q
+      ? reqs.filter((r) =>
+          r.name.toLowerCase().includes(q) || r.method.toLowerCase().includes(q) || r.url.toLowerCase().includes(q)
+        )
+      : reqs;
+    return visible.map((r) => (
       <button
         key={r.id}
         type="button"
         className={`ce-req${selected?.request.id === r.id ? " ce-req--active" : ""}`}
         style={{ paddingLeft: 20 + depth * 16 }}
-        onClick={() => setSelected({ request: r, collectionId: colId, collectionName: colName })}
+        onClick={() => selectRequest(r, colId, colName)}
       >
         <MethodBadge method={r.method} />
         <span className="ce-req__name">{r.name}</span>
@@ -524,20 +625,100 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
     });
   }
 
+  // ── Collection IO ────────────────────────────────────────────────────────────
+
+  async function handleExportCollection(col: Collection) {
+    setIoError(null);
+    setIoProgress("Preparing export…");
+    try {
+      await exportCollection(workspaceId, col, (msg) => setIoProgress(msg));
+      setIoProgress(null);
+    } catch (err) {
+      setIoError(err instanceof Error ? err.message : "Export failed.");
+      setIoProgress(null);
+    }
+  }
+
+  async function handleImportFromFile(file: File) {
+    setIoError(null);
+    setIoProgress("Reading file…");
+    try {
+      const created = await importCollectionFromFile(
+        workspaceId,
+        file,
+        (p: ImportProgress) => setIoProgress(`Importing ${p.current}… (${p.done}/${p.total})`)
+      );
+      setIoProgress(null);
+      await load();
+      // Expand the newly imported collection
+      setExpanded((prev) => new Set([...prev, created.id]));
+    } catch (err) {
+      setIoError(err instanceof Error ? err.message : "Import failed.");
+      setIoProgress(null);
+    } finally {
+      if (importFileRef.current) importFileRef.current.value = "";
+    }
+  }
+
   // ── Tree sidebar ────────────────────────────────────────────────────────────
 
   const tree = (
     <div className="ce-tree">
       <div className="ce-tree__header">
         <span className="ce-tree__title">Collections</span>
-        <button
-          type="button"
-          className="ce-tree__new-btn"
-          title="New collection"
-          onClick={() => { setShowNewCol(true); setNewColName(""); setNewColDesc(""); setNewColErr(null); }}
-        >
-          <PlusIcon /> New
-        </button>
+        <div className="ce-tree__header-actions">
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".json"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleImportFromFile(file);
+            }}
+          />
+          <button
+            type="button"
+            className="ce-icon-btn"
+            title="Import Postman collection (.json)"
+            disabled={!!ioProgress}
+            onClick={() => importFileRef.current?.click()}
+          >
+            <UploadIcon />
+          </button>
+          <button
+            type="button"
+            className="ce-tree__new-btn"
+            title="New collection"
+            onClick={() => { setShowNewCol(true); setNewColName(""); setNewColDesc(""); setNewColErr(null); }}
+          >
+            <PlusIcon /> New
+          </button>
+        </div>
+      </div>
+
+      {ioError && <div className="ce-io-error">{ioError} <button type="button" onClick={() => setIoError(null)}>✕</button></div>}
+      {ioProgress && <div className="ce-io-progress"><div className="ce-spinner-sm" /> {ioProgress}</div>}
+
+      <div className="ce-search">
+        <SearchIcon />
+        <input
+          className="ce-search__input"
+          type="text"
+          placeholder="Filter collections and requests…"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="ce-search__clear"
+            onClick={() => setSearchQuery("")}
+            aria-label="Clear search"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
       {loading && (
@@ -569,7 +750,13 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      {!loading && !error && collections.map((col) => {
+      {!loading && !error && q && filteredCollections.length === 0 && (
+        <div className="ce-empty">
+          <p style={{ fontSize: "13px" }}>No results for &ldquo;{searchQuery}&rdquo;</p>
+        </div>
+      )}
+
+      {!loading && !error && filteredCollections.map((col) => {
         const isOpen = expanded.has(col.id);
         const colData = data[col.id];
         const isEditing = editingType === "collection" && editingId === col.id;
@@ -626,6 +813,11 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
                     setNewReqName(""); setNewReqMethod("GET"); setNewReqUrl("");
                   }}>
                   <PlusIcon />
+                </button>
+                <button type="button" className="ce-icon-btn" title="Export as Postman collection"
+                  disabled={!!ioProgress}
+                  onClick={() => void handleExportCollection(col)}>
+                  <DownloadIcon />
                 </button>
                 <button type="button" className="ce-icon-btn ce-icon-btn--danger" title="Delete collection"
                   onClick={() => setDeleteTarget({ type: "collection", id: col.id, collectionId: col.id, name: col.name })}>
@@ -715,28 +907,17 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   // ── Request pane ────────────────────────────────────────────────────────────
 
   const pane = selected ? (
-    <div className="ce-pane">
-      <div className="ce-pane__header">
-        <MethodBadge method={selected.request.method} />
-        <h2 className="ce-pane__title">{selected.request.name}</h2>
-      </div>
-      <div className="ce-pane__url">{selected.request.url || <em style={{ opacity: 0.5 }}>No URL set</em>}</div>
-      <dl className="ce-pane__meta">
-        <dt>Collection</dt>
-        <dd>{selected.collectionName}</dd>
-        <dt>Last updated</dt>
-        <dd>{new Date(selected.request.updatedAt).toLocaleString()}</dd>
-      </dl>
-      <div className="ce-pane__placeholder">
-        <div className="ce-pane__placeholder-icon">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-          </svg>
-        </div>
-        <p>Request editor</p>
-        <span>Full editing experience available in the next step.</span>
-      </div>
-    </div>
+    // key resets execution state when the user switches to a different request
+    <RequestExecutionPane
+      key={selected.request.id}
+      workspaceId={workspaceId}
+      collectionId={selected.collectionId}
+      requestId={selected.request.id}
+      requestName={selected.request.name}
+      method={selected.request.method}
+      url={selected.request.url}
+      collectionName={selected.collectionName}
+    />
   ) : (
     <div className="ce-pane ce-pane--empty">
       <div className="ce-pane__placeholder">
@@ -892,6 +1073,34 @@ function TrashIcon() {
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
       <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
     </svg>
   );
 }
