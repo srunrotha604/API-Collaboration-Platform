@@ -34,10 +34,13 @@ async function purgeAllLocalData(): Promise<void> {
   await db.execute(`DELETE FROM cached_folders`);
   await db.execute(`DELETE FROM cached_requests_list`);
   await db.execute(`DELETE FROM cached_requests_full`);
-  // Preserve schema_version and migration history rows; remove everything else
+  // Preserve schema_version and migration history; remove per-user cache meta
   await db.execute(`DELETE FROM cache_meta WHERE user_id != '__system__'`);
-  // Clear settings stored in localStorage
-  try { localStorage.clear(); } catch { /* ignore */ }
+  // Remove only transient runtime keys — do NOT clear settings or update prefs
+  try {
+    localStorage.removeItem("apihub_running");
+    localStorage.removeItem("apihub_perf_metrics");
+  } catch { /* ignore */ }
 }
 
 export function AboutSettings() {

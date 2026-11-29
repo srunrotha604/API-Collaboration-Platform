@@ -8,6 +8,7 @@ import { KeyboardShortcutsSettings } from "../../components/settings/KeyboardSho
 import { DataRecoverySettings } from "../../components/settings/DataRecoverySettings";
 import { PerformanceDiagnostics } from "../../components/settings/PerformanceDiagnostics";
 import { AboutSettings } from "../../components/settings/AboutSettings";
+import { UpdateSettings } from "../../components/settings/UpdateSettings";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useNavigation } from "../../contexts/NavigationContext";
@@ -78,6 +79,15 @@ function PerformanceIcon() {
   );
 }
 
+function UpdatesIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="23 4 23 10 17 10"/>
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+    </svg>
+  );
+}
+
 function AboutIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -113,6 +123,7 @@ const SECTION_ICONS: Record<SettingsSection, () => React.ReactElement> = {
   "keyboard-shortcuts": ShortcutsIcon,
   "data-recovery": DataRecoveryIcon,
   performance: PerformanceIcon,
+  updates: UpdatesIcon,
   about: AboutIcon,
 };
 
@@ -127,6 +138,7 @@ function SectionContent({ section }: { section: SettingsSection }) {
     case "keyboard-shortcuts":return <KeyboardShortcutsSettings />;
     case "data-recovery":     return <DataRecoverySettings />;
     case "performance":       return <PerformanceDiagnostics />;
+    case "updates":           return <UpdateSettings />;
     case "about":             return <AboutSettings />;
   }
 }

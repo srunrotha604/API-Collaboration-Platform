@@ -6,6 +6,7 @@ export type SettingsSection =
   | "keyboard-shortcuts"
   | "data-recovery"
   | "performance"
+  | "updates"
   | "about";
 
 export interface SettingsNavItem {
@@ -49,6 +50,11 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     section: "performance",
     label: "Performance",
     description: "Startup timing, cache usage, and sync durations",
+  },
+  {
+    section: "updates",
+    label: "Updates",
+    description: "Release channel, check for updates, and download",
   },
   {
     section: "about",
@@ -99,6 +105,11 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "performance", name: "Sync Duration", keywords: ["sync", "synchronization", "duration", "performance", "speed"] },
   { section: "performance", name: "Memory Usage", keywords: ["memory", "heap", "ram", "performance", "diagnostics"] },
   { section: "performance", name: "Screen Load Times", keywords: ["screen", "load", "render", "performance", "slow", "diagnostics"] },
+
+  // Updates
+  { section: "updates", name: "Release Channel", keywords: ["channel", "stable", "beta", "development", "update", "release"] },
+  { section: "updates", name: "Check for Updates", keywords: ["update", "check", "new version", "upgrade", "download"] },
+  { section: "updates", name: "Auto Check", keywords: ["auto", "automatic", "update", "check", "background"] },
 
   // About
   { section: "about", name: "Version", keywords: ["version", "about", "app", "build", "release"] },

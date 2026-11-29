@@ -1,0 +1,301 @@
+.update-settings {
+  padding: 24px;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.update-settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.update-settings__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--foreground, #f1f5f9);
+  margin: 0 0 4px;
+}
+
+.update-settings__version-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.update-settings__version-label {
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #94a3b8);
+}
+
+.update-settings__version-value {
+  font-size: 0.875rem;
+  color: var(--foreground, #f1f5f9);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Cards ──────────────────────────────────────────────────────────────── */
+
+.update-settings__card {
+  background: var(--card, #1e293b);
+  border: 1px solid var(--border, #334155);
+  border-radius: 8px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.update-settings__card-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground, #94a3b8);
+  margin: 0;
+}
+
+/* ── Channel selector ───────────────────────────────────────────────────── */
+
+.update-settings__channels {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.update-settings__channel-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.update-settings__channel-option:hover {
+  border-color: var(--accent, #6366f1);
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.update-settings__channel-option--active {
+  border-color: var(--accent, #6366f1);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+.update-settings__channel-radio {
+  grid-row: 1 / 3;
+  accent-color: var(--accent, #6366f1);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.update-settings__channel-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground, #f1f5f9);
+}
+
+.update-settings__channel-desc {
+  font-size: 0.75rem;
+  color: var(--muted-foreground, #94a3b8);
+  grid-column: 2;
+}
+
+/* ── Toggle ─────────────────────────────────────────────────────────────── */
+
+.update-settings__toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+  cursor: pointer;
+}
+
+.update-settings__toggle-label {
+  font-size: 0.875rem;
+  color: var(--foreground, #f1f5f9);
+}
+
+.update-settings__toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  border: none;
+  background: var(--muted, #334155);
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.update-settings__toggle--on {
+  background: var(--accent, #6366f1);
+}
+
+.update-settings__toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.2s;
+}
+
+.update-settings__toggle--on .update-settings__toggle-thumb {
+  transform: translateX(16px);
+}
+
+/* ── Status / info ──────────────────────────────────────────────────────── */
+
+.update-settings__hint {
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #94a3b8);
+  margin: 0;
+}
+
+.update-settings__hint--ok {
+  color: #4ade80;
+}
+
+.update-settings__hint--muted {
+  color: var(--muted-foreground, #94a3b8);
+}
+
+.update-settings__error {
+  font-size: 0.8125rem;
+  color: rgba(239, 68, 68, 0.9);
+  margin: 0;
+}
+
+.update-settings__update-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.update-settings__update-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.update-settings__update-label {
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #94a3b8);
+}
+
+.update-settings__update-value {
+  font-size: 0.875rem;
+  color: var(--foreground, #f1f5f9);
+}
+
+/* ── Release notes ──────────────────────────────────────────────────────── */
+
+.update-settings__notes {
+  margin-top: 4px;
+  padding: 12px;
+  background: var(--muted, #0f172a);
+  border-radius: 6px;
+  border: 1px solid var(--border, #334155);
+}
+
+.update-settings__notes-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground, #94a3b8);
+  margin: 0 0 8px;
+}
+
+.update-settings__notes-body {
+  font-size: 0.8125rem;
+  color: var(--foreground, #f1f5f9);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  font-family: inherit;
+  line-height: 1.6;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* ── Progress ───────────────────────────────────────────────────────────── */
+
+.update-settings__progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.update-settings__progress-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--muted, #334155);
+  overflow: hidden;
+}
+
+.update-settings__progress-fill {
+  height: 100%;
+  background: var(--accent, #6366f1);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+  min-width: 2px;
+}
+
+.update-settings__progress-label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground, #94a3b8);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Action buttons ─────────────────────────────────────────────────────── */
+
+.update-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.update-settings__btn {
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s;
+  border: 1px solid var(--border, #334155);
+  background: transparent;
+  color: var(--foreground, #f1f5f9);
+}
+
+.update-settings__btn:hover {
+  background: var(--muted, #334155);
+}
+
+.update-settings__btn--accent {
+  background: var(--accent, #6366f1);
+  border-color: var(--accent, #6366f1);
+  color: white;
+}
+
+.update-settings__btn--accent:hover {
+  opacity: 0.9;
+}
+
+.update-settings__btn--primary {
+  border-color: var(--border, #334155);
+}
