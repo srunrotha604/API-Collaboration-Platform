@@ -17,6 +17,8 @@ import { NavigationProvider } from "../contexts/NavigationContext";
 import { CommandProvider } from "../contexts/CommandContext";
 import { NotificationProvider } from "../contexts/NotificationContext";
 import { PresenceProvider } from "../contexts/PresenceContext";
+import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
+import { NetworkProvider } from "../contexts/NetworkContext";
 import {
   KeyboardShortcutsProvider,
   useRegisterShortcut,
@@ -198,6 +200,7 @@ export default function App() {
   }
 
   return (
+    <NetworkProvider>
     <NotificationProvider>
     <SettingsProvider>
     <KeyboardShortcutsProvider>
@@ -212,6 +215,7 @@ export default function App() {
         currentUserId={user.userId}
       >
         <PresenceProvider>
+        <WorkspaceSyncProvider>
         <CommandProvider>
           <NavigationProvider workspaceId={selectedWorkspaceId}>
             <AppShortcuts onToggleSidebar={toggleSidebar} />
@@ -257,10 +261,12 @@ export default function App() {
             )}
           </NavigationProvider>
         </CommandProvider>
+        </WorkspaceSyncProvider>
         </PresenceProvider>
       </WorkspaceProvider>
     </KeyboardShortcutsProvider>
     </SettingsProvider>
     </NotificationProvider>
+    </NetworkProvider>
   );
 }

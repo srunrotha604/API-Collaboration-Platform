@@ -1,0 +1,95 @@
+.network-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid transparent;
+  transition: background 200ms, border-color 200ms;
+}
+
+/* ── Dot indicator ─────────────────────────────────────────────────────────── */
+.network-banner__dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* ── Variants ──────────────────────────────────────────────────────────────── */
+.network-banner--offline {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+.network-banner--offline .network-banner__dot {
+  background: #ef4444;
+}
+
+.network-banner--server-unavailable {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+}
+
+.network-banner--server-unavailable .network-banner__dot {
+  background: #f59e0b;
+}
+
+.network-banner--checking {
+  background: rgba(99, 102, 241, 0.08);
+  border-color: rgba(99, 102, 241, 0.2);
+  color: var(--muted, #8b8b9e);
+}
+
+.network-banner--checking .network-banner__dot {
+  background: #818cf8;
+  animation: network-dot-pulse 1s ease-in-out infinite;
+}
+
+@keyframes network-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* ── Retry button ──────────────────────────────────────────────────────────── */
+.network-banner__retry {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fcd34d;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.network-banner__retry:hover {
+  background: rgba(245, 158, 11, 0.25);
+}
+
+/* ── Light theme overrides ─────────────────────────────────────────────────── */
+:root[data-theme="light"] .network-banner--offline {
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+}
+
+:root[data-theme="light"] .network-banner--server-unavailable {
+  background: rgba(245, 158, 11, 0.08);
+  color: #b45309;
+}
+
+:root[data-theme="light"] .network-banner--server-unavailable .network-banner__retry {
+  color: #b45309;
+  border-color: rgba(180, 83, 9, 0.4);
+  background: rgba(180, 83, 9, 0.08);
+}
+
+:root[data-theme="light"] .network-banner--checking {
+  color: #6366f1;
+}

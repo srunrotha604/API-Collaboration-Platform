@@ -1,5 +1,5 @@
 import "./CollectionExplorer.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, BarChart2, ChevronRight, Download, Folder, FolderOpen, Plus, Trash2, Upload } from "lucide-react";
 import type { ApiRequestListItem, Collection, CollectionFolder, HttpMethod } from "@apihub/types";
 import { collectionService, requestService } from "../../lib/api";
@@ -12,6 +12,7 @@ import { CollectionAnalyticsDashboard } from "./CollectionAnalyticsDashboard";
 import { useNavigation } from "../../contexts/NavigationContext";
 import { useCommandContext } from "../../contexts/CommandContext";
 import { useSettings } from "../../contexts/SettingsContext";
+import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
 
 // ── Inline folder/collection creation form ─────────────────────────────────
 
@@ -190,6 +191,16 @@ export function CollectionExplorer({ workspaceId }: Props) {
   const [showExport, setShowExport] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
+  // Sync infrastructure
+  const { subscribe, onReconnected } = useWorkspaceSync();
+
+  // Mutable refs so sync callbacks always read current state without re-subscribing
+  const selectedCollectionRef = useRef(selectedCollection);
+  const selectedFolderRef     = useRef(selectedFolder);
+  const foldersRef            = useRef(folders);
+  const loadRequestsRef        = useRef<typeof loadRequests | null>(null);
+  const selectedRequestIdRef  = useRef<string | null>(null);
+
   // Derive navigation state from context
   const selectedRequestId =
     currentDestination.type === "request-editor" ? currentDestination.requestId : null;
@@ -255,6 +266,215 @@ export function CollectionExplorer({ workspaceId }: Props) {
       setLoadingRequests(false);
     }
   }
+
+  // ── Keep refs current on every render ─────────────────────────────────────
+  useEffect(() => { selectedCollectionRef.current = selectedCollection; });
+  useEffect(() => { selectedFolderRef.current = selectedFolder; });
+  useEffect(() => { foldersRef.current = folders; });
+  useEffect(() => { selectedRequestIdRef.current = selectedRequestId; });
+  useEffect(() => { loadRequestsRef.current = loadRequests; });
+
+  // Re-fetch authoritative data after reconnect
+  const reloadAll = useCallback(async () => {
+    try {
+      const result = await collectionService.list(workspaceId);
+      setCollections(result);
+      const openIds = Object.keys(foldersRef.current);
+      await Promise.all(openIds.map(async (colId) => {
+        const tree = await collectionService.getFolders(workspaceId, colId).catch(() => null);
+        if (tree) setFolders((cur) => cur[colId] !== undefined ? { ...cur, [colId]: tree } : cur);
+      }));
+      const folder = selectedFolderRef.current;
+      const collection = selectedCollectionRef.current;
+      if (folder) {
+        void loadRequestsRef.current?.({ type: "folder", collectionId: folder.collectionId, folderId: folder.id });
+      } else if (collection) {
+        void loadRequestsRef.current?.({ type: "collection", collectionId: collection });
+      }
+    } catch { /* non-critical reconnect reload */ }
+  }, [workspaceId]);
+
+  // ── Sync event subscription ────────────────────────────────────────────────
+  useEffect(() => {
+    return subscribe((event) => {
+      switch (event.type) {
+
+        case "CollectionCreated": {
+          const { collectionId, name, description } = event.payload;
+          setCollections((cur) => {
+            if (cur.some((c) => c.id === collectionId)) return cur;
+            return [...cur, { id: collectionId, workspaceId, name, description: description ?? null } as unknown as Collection];
+          });
+          break;
+        }
+
+        case "CollectionUpdated": {
+          const { collectionId, name, description } = event.payload;
+          setCollections((cur) =>
+            cur.map((c) => c.id === collectionId ? { ...c, name, description: description ?? null } : c)
+          );
+          break;
+        }
+
+        case "CollectionDeleted": {
+          const { collectionId } = event.payload;
+          setCollections((cur) => cur.filter((c) => c.id !== collectionId));
+          setFolders((cur) => { const next = { ...cur }; delete next[collectionId]; return next; });
+          if (selectedCollectionRef.current === collectionId) {
+            setSelectedCollection(null);
+            setRequests([]);
+          }
+          if (selectedFolderRef.current?.collectionId === collectionId) {
+            setSelectedFolder(null);
+            setRequests([]);
+          }
+          break;
+        }
+
+        case "FolderCreated": {
+          const { collectionId, folderId, parentFolderId, name, description } = event.payload;
+          if (foldersRef.current[collectionId] === undefined) break;
+          const newFolder = {
+            id: folderId, collectionId,
+            parentFolderId: parentFolderId ?? null,
+            name, description: description ?? null, children: [],
+          } as unknown as CollectionFolder;
+          setFolders((cur) => {
+            if (cur[collectionId] === undefined) return cur;
+            if (!parentFolderId) {
+              return { ...cur, [collectionId]: [...cur[collectionId], newFolder] };
+            }
+            const insertInto = (list: CollectionFolder[]): CollectionFolder[] =>
+              list.map((f) =>
+                f.id === parentFolderId
+                  ? { ...f, children: [...(f.children ?? []), newFolder] }
+                  : { ...f, children: insertInto(f.children ?? []) }
+              );
+            return { ...cur, [collectionId]: insertInto(cur[collectionId]) };
+          });
+          break;
+        }
+
+        case "FolderUpdated": {
+          const { collectionId, folderId, name } = event.payload;
+          if (foldersRef.current[collectionId] === undefined) break;
+          const patchName = (list: CollectionFolder[]): CollectionFolder[] =>
+            list.map((f) =>
+              f.id === folderId
+                ? { ...f, name }
+                : { ...f, children: patchName(f.children ?? []) }
+            );
+          setFolders((cur) => {
+            if (cur[collectionId] === undefined) return cur;
+            return { ...cur, [collectionId]: patchName(cur[collectionId]) };
+          });
+          if (selectedFolderRef.current?.id === folderId) {
+            setSelectedFolder((f) => f ? { ...f, name } : f);
+          }
+          break;
+        }
+
+        case "FolderMoved": {
+          const { collectionId } = event.payload;
+          if (foldersRef.current[collectionId] === undefined) break;
+          void collectionService.getFolders(workspaceId, collectionId)
+            .then((tree) => setFolders((cur) =>
+              cur[collectionId] !== undefined ? { ...cur, [collectionId]: tree } : cur
+            ))
+            .catch(() => {/* ignore */});
+          break;
+        }
+
+        case "FolderDeleted": {
+          const { collectionId, deletedFolderIds } = event.payload;
+          if (foldersRef.current[collectionId] === undefined) break;
+          const deletedSet = new Set(deletedFolderIds);
+          const removeDeleted = (list: CollectionFolder[]): CollectionFolder[] =>
+            list
+              .filter((f) => !deletedSet.has(f.id))
+              .map((f) => ({ ...f, children: removeDeleted(f.children ?? []) }));
+          setFolders((cur) => {
+            if (cur[collectionId] === undefined) return cur;
+            return { ...cur, [collectionId]: removeDeleted(cur[collectionId]) };
+          });
+          if (selectedFolderRef.current && deletedSet.has(selectedFolderRef.current.id)) {
+            setSelectedFolder(null);
+            setRequests([]);
+          }
+          break;
+        }
+
+        case "RequestCreated": {
+          const { collectionId, folderId } = event.payload;
+          const curFolder = selectedFolderRef.current;
+          const curCollection = selectedCollectionRef.current;
+          const contextMatches =
+            (folderId === null && curCollection === collectionId && curFolder === null) ||
+            (folderId !== null && curFolder?.id === folderId);
+          if (contextMatches) {
+            const ctx: RequestContext = folderId
+              ? { type: "folder", collectionId, folderId }
+              : { type: "collection", collectionId };
+            void loadRequestsRef.current?.(ctx);
+          }
+          break;
+        }
+
+        case "RequestUpdated": {
+          const { requestId, name, method, url } = event.payload;
+          setRequests((cur) =>
+            cur.map((r) => r.id === requestId ? { ...r, name, method: method as HttpMethod, url } : r)
+          );
+          break;
+        }
+
+        case "RequestDeleted": {
+          const { requestId } = event.payload;
+          setRequests((cur) => cur.filter((r) => r.id !== requestId));
+          if (selectedRequestIdRef.current === requestId) {
+            navigate({ type: "collection-explorer" });
+          }
+          break;
+        }
+
+        case "RequestMoved": {
+          const { collectionId, requestId, oldFolderId, newFolderId } = event.payload;
+          const curFolder = selectedFolderRef.current;
+          const curCollection = selectedCollectionRef.current;
+          const wasVisible =
+            (oldFolderId === null && curCollection === collectionId && curFolder === null) ||
+            (oldFolderId !== null && curFolder?.id === oldFolderId);
+          const isNowVisible =
+            (newFolderId === null && curCollection === collectionId && curFolder === null) ||
+            (newFolderId !== null && curFolder?.id === newFolderId);
+          if (wasVisible) {
+            setRequests((cur) => cur.filter((r) => r.id !== requestId));
+          }
+          if (isNowVisible && !wasVisible) {
+            const ctx: RequestContext = newFolderId
+              ? { type: "folder", collectionId, folderId: newFolderId }
+              : { type: "collection", collectionId };
+            void loadRequestsRef.current?.(ctx);
+          }
+          break;
+        }
+
+        case "RequestReordered": {
+          const { orderedRequestIds } = event.payload;
+          setRequests((cur) => {
+            const indexMap = new Map(orderedRequestIds.map((id, i) => [id, i]));
+            return [...cur].sort((a, b) => (indexMap.get(a.id) ?? Infinity) - (indexMap.get(b.id) ?? Infinity));
+          });
+          break;
+        }
+      }
+    });
+  }, [subscribe, workspaceId, navigate]);
+
+  // Post-reconnect full reload
+  useEffect(() => {
+    return onReconnected(() => { void reloadAll(); });
+  }, [onReconnected, reloadAll]);
 
   async function toggleCollection(collectionId: string) {
     if (folders[collectionId] !== undefined) {

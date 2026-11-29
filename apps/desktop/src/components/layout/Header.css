@@ -1,6 +1,12 @@
 .apihub-header {
   width: 100%;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.apihub-header__row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
 }
@@ -100,10 +106,15 @@
   transition: background-color 0.3s;
 }
 
-.apihub-header__conn-dot--connected    { background-color: #22c55e; }
-.apihub-header__conn-dot--reconnecting { background-color: #f59e0b; }
-.apihub-header__conn-dot--connecting   { background-color: #f59e0b; opacity: 0.6; }
+.apihub-header__conn-dot--synced       { background-color: #22c55e; }
+.apihub-header__conn-dot--syncing      { background-color: #f59e0b; animation: conn-dot-pulse 1s ease-in-out infinite; }
+.apihub-header__conn-dot--reconnecting { background-color: #f59e0b; opacity: 0.6; }
 .apihub-header__conn-dot--disconnected { background-color: var(--muted); opacity: 0.4; }
+
+@keyframes conn-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
 
 .apihub-header__notif-badge {
   display: inline-flex;

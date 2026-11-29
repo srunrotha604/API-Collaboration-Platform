@@ -2,8 +2,10 @@ import "./Header.css";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useNotifications } from "../../contexts/NotificationContext";
+import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
 import { WorkspacePresence } from "../collaboration/WorkspacePresence";
-import type { NotificationConnectionStatus } from "../../notifications/notification.types";
+import { NetworkStatusIndicator } from "../network/NetworkStatusIndicator";
+import type { SyncStatus } from "../../collaboration/sync.types";
 
 function SunIcon() {
   return (
@@ -29,14 +31,14 @@ function MoonIcon() {
   );
 }
 
-function ConnectionDot({ status }: { status: NotificationConnectionStatus }) {
+function ConnectionDot({ status }: { status: SyncStatus }) {
   const label =
-    status === "connected"
-      ? "Real-time connected"
-      : status === "reconnecting"
-        ? "Reconnecting…"
-        : status === "connecting"
-          ? "Connecting…"
+    status === "synced"
+      ? "In sync"
+      : status === "syncing"
+        ? "Syncing…"
+        : status === "reconnecting"
+          ? "Reconnecting…"
           : "Disconnected";
 
   return (
@@ -51,7 +53,8 @@ function ConnectionDot({ status }: { status: NotificationConnectionStatus }) {
 export function Header() {
   const { user, logout } = useAuth();
   const { settings, updateSettings } = useSettings();
-  const { connectionStatus, unreadCount } = useNotifications();
+  const { unreadCount } = useNotifications();
+  const { syncStatus } = useWorkspaceSync();
 
   const theme = settings.appearance.theme;
   // For the toggle icon, resolve what the user currently sees.
@@ -66,13 +69,15 @@ export function Header() {
 
   return (
     <div className="apihub-header">
+      <NetworkStatusIndicator />
+      <div className="apihub-header__row">
       <div className="apihub-header__left">
         <span className="apihub-header__title">API Development Workspace</span>
         <WorkspacePresence />
       </div>
 
       <div className="apihub-header__right">
-        <ConnectionDot status={connectionStatus} />
+        <ConnectionDot status={syncStatus} />
 
         {unreadCount > 0 && (
           <span className="apihub-header__notif-badge" aria-label={`${unreadCount} unread notifications`}>
@@ -100,6 +105,7 @@ export function Header() {
         <button className="apihub-header__signout" onClick={() => void logout()}>
           Sign out
         </button>
+      </div>
       </div>
     </div>
   );

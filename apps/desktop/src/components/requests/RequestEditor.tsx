@@ -8,6 +8,7 @@ import { requestService, requestExecutionService, environmentService, environmen
 import { buildRequestUrl } from "../../lib/request-url";
 import { supportsRequestBody, validateRequestConfiguration } from "../../lib/request-validation";
 import { useRegisterShortcut } from "../../contexts/KeyboardShortcutsContext";
+import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
 import { ResponseViewer } from "./ResponseViewer";
 import { KeyValueEditor, type KeyValueItem } from "./KeyValueEditor";
 import { BodyEditor } from "./BodyEditor";
@@ -73,6 +74,13 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
   // History
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+
+  // Real-time: teammate edited or deleted this request while it's open
+  const [hasRealtimeUpdate, setHasRealtimeUpdate] = useState(false);
+  const isDirtyRef = useRef(false);
+
+  // Sync subscription
+  const { subscribe, trackSave } = useWorkspaceSync();
 
   // Refs so shortcut handlers always call the latest version of these fns
   // without needing to re-register on every render.
@@ -148,6 +156,33 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
     originalHeaders !== currentHeaders ||
     originalQueryParams !== currentQueryParams ||
     bodyIsDirty;
+
+  // Keep isDirtyRef current so the sync handler can read it without stale closure
+  useEffect(() => { isDirtyRef.current = isDirty; });
+
+  // Clear realtime-update banner when this request changes
+  useEffect(() => { setHasRealtimeUpdate(false); }, [requestId]);
+
+  // Subscribe to real-time events for this specific request
+  useEffect(() => {
+    return subscribe((event) => {
+      if (event.type === "RequestUpdated" && event.payload.requestId === requestId) {
+        if (!isDirtyRef.current) {
+          // No local edits — silently reload the latest
+          requestService.getById(workspaceId, collectionId, requestId)
+            .then((latest) => { applyRequest(latest); setHasRealtimeUpdate(false); })
+            .catch(() => { setHasRealtimeUpdate(true); });
+        } else {
+          // User has unsaved edits — surface the conflict banner
+          setHasRealtimeUpdate(true);
+        }
+      }
+      if (event.type === "RequestDeleted" && event.payload.requestId === requestId) {
+        setHasRealtimeUpdate(true);
+      }
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subscribe, workspaceId, collectionId, requestId]);
 
   // Load environments + active env variables once per workspace
   useEffect(() => {
@@ -362,8 +397,10 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
     try {
       const updated = await requestService.update(workspaceId, collectionId, requestId, payload);
+      trackSave(requestId);
       applyRequest(updated);
       setSaveSuccess(true);
+      setHasRealtimeUpdate(false);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setHasVersionConflict(true);
@@ -548,6 +585,31 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
       </nav>
 
       {/* Banners */}
+      {hasRealtimeUpdate && (
+        <div className="re__conflict" role="alert">
+          <p>A teammate updated this request. Your unsaved edits are preserved.</p>
+          <div className="re__conflict-actions">
+            <button
+              type="button"
+              className="re__conflict-btn"
+              onClick={() => {
+                requestService.getById(workspaceId, collectionId, requestId)
+                  .then((latest) => { applyRequest(latest); setHasRealtimeUpdate(false); })
+                  .catch(() => {/* ignore */});
+              }}
+            >
+              Reload latest
+            </button>
+            <button
+              type="button"
+              className="re__conflict-btn re__conflict-btn--secondary"
+              onClick={() => setHasRealtimeUpdate(false)}
+            >
+              Keep my changes
+            </button>
+          </div>
+        </div>
+      )}
       {sendError && (
         <div className="re__error" role="alert"><AlertTriangle size={14} /> {sendError}</div>
       )}

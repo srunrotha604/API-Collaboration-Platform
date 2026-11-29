@@ -23,6 +23,7 @@ class NotificationConnectionManager {
   private connection: HubConnection | null = null;
   private status: NotificationConnectionStatus = "disconnected";
   private starting = false;
+  private hubUrl: string | null = null;
 
   private readonly statusListeners = new Set<StatusListener>();
   private readonly notificationListeners = new Set<NotificationListener>();
@@ -79,7 +80,14 @@ class NotificationConnectionManager {
     return this.connection.invoke<T>(method, ...args);
   }
 
+  /** Re-start using the last known hub URL. No-op if already connected or no URL stored. */
+  async restart(): Promise<void> {
+    if (!this.hubUrl || this.connection !== null || this.starting) return;
+    await this.start(this.hubUrl);
+  }
+
   async start(hubUrl: string): Promise<void> {
+    this.hubUrl = hubUrl;
     if (this.connection !== null || this.starting) return;
 
     this.starting = true;
