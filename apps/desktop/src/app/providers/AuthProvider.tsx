@@ -14,6 +14,9 @@ import {
   restoreDesktopSession,
 } from "../../lib/desktop-auth";
 import { setUnauthorizedHandler, tokenManager } from "../../lib/api";
+import { notificationConnection } from "../../notifications/notification-connection";
+
+const HUB_URL = `${import.meta.env.VITE_API_URL ?? "http://localhost:8080"}/hubs/workspaces`;
 
 interface AuthContextValue {
   user: CurrentUser | null;
@@ -68,6 +71,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUnauthorizedHandler(() => {});
     };
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      void notificationConnection.start(HUB_URL);
+    } else {
+      void notificationConnection.stop();
+    }
+  }, [user]);
 
   const login = useCallback(async (credentials: LoginRequest) => {
     const currentUser = await desktopLogin(credentials);

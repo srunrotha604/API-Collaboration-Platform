@@ -1,6 +1,7 @@
 import "./CollectionIO.css";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Check, Download, FileJson, FolderOpen, Upload, X } from "lucide-react";
 import type { Collection } from "@apihub/types";
 import { exportCollection, importCollectionFromFile, type ImportProgress } from "../../lib/collection-io";
 
@@ -38,7 +39,7 @@ export function CollectionExportDialog({ workspaceId, collections, onClose }: Ex
       <div className="cio__dialog" onClick={(e) => e.stopPropagation()}>
         <div className="cio__header">
           <h2 className="cio__title">Export Collection</h2>
-          <button type="button" className="cio__close" onClick={onClose}>×</button>
+          <button type="button" className="cio__close" onClick={onClose}><X size={16} /></button>
         </div>
 
         <p className="cio__subtitle">Downloads a Postman Collection v2.1 JSON — works with Postman, Insomnia, Bruno, Thunder Client.</p>
@@ -66,7 +67,7 @@ export function CollectionExportDialog({ workspaceId, collections, onClose }: Ex
             onClick={() => void handleExport()}
             disabled={exporting || !selectedId}
           >
-            {exporting ? "Exporting…" : done ? "Export again" : "⬇ Export"}
+            {exporting ? "Exporting…" : done ? "Export again" : <><Download size={13} /> Export</>}
           </button>
         </div>
       </div>
@@ -122,7 +123,7 @@ export function CollectionImportDialog({ workspaceId, onImported, onClose }: Imp
       <div className="cio__dialog" onClick={(e) => e.stopPropagation()}>
         <div className="cio__header">
           <h2 className="cio__title">Import Collection</h2>
-          {!progress && <button type="button" className="cio__close" onClick={onClose}>×</button>}
+          {!progress && <button type="button" className="cio__close" onClick={onClose}><X size={16} /></button>}
         </div>
 
         <p className="cio__subtitle">Accepts Postman Collection v2.1 JSON. Headers, body, query params, and folder structure are preserved.</p>
@@ -146,13 +147,13 @@ export function CollectionImportDialog({ workspaceId, onImported, onClose }: Imp
           />
           {file ? (
             <div className="cio__file-info">
-              <span className="cio__file-icon">📄</span>
+              <FileJson size={18} className="cio__file-icon" />
               <span className="cio__file-name">{file.name}</span>
               <span className="cio__file-size">{(file.size / 1024).toFixed(1)} KB</span>
             </div>
           ) : (
             <div className="cio__dropzone-hint">
-              <span className="cio__dropzone-icon">📂</span>
+              <FolderOpen size={28} className="cio__dropzone-icon" />
               <span>Drop a JSON file here or <u>browse</u></span>
             </div>
           )}
@@ -167,7 +168,7 @@ export function CollectionImportDialog({ workspaceId, onImported, onClose }: Imp
               />
             </div>
             <p className="cio__progress-label">
-              {done ? "✓ Import complete" : progress.current}
+              {done ? <><Check size={13} /> Import complete</> : progress.current}
               {pct !== null && !done && ` (${progress.done}/${progress.total})`}
             </p>
           </div>
@@ -186,7 +187,7 @@ export function CollectionImportDialog({ workspaceId, onImported, onClose }: Imp
               onClick={() => void handleImport()}
               disabled={!file || (!!progress && !error)}
             >
-              {progress && !error ? "Importing…" : "⬆ Import"}
+              {progress && !error ? "Importing…" : <><Upload size={13} /> Import</>}
             </button>
           )}
         </div>

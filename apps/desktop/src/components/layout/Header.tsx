@@ -1,6 +1,9 @@
 import "./Header.css";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useSettings } from "../../contexts/SettingsContext";
+import { useNotifications } from "../../contexts/NotificationContext";
+import { WorkspacePresence } from "../collaboration/WorkspacePresence";
+import type { NotificationConnectionStatus } from "../../notifications/notification.types";
 
 function SunIcon() {
   return (
@@ -26,9 +29,29 @@ function MoonIcon() {
   );
 }
 
+function ConnectionDot({ status }: { status: NotificationConnectionStatus }) {
+  const label =
+    status === "connected"
+      ? "Real-time connected"
+      : status === "reconnecting"
+        ? "Reconnecting…"
+        : status === "connecting"
+          ? "Connecting…"
+          : "Disconnected";
+
+  return (
+    <span
+      className={`apihub-header__conn-dot apihub-header__conn-dot--${status}`}
+      title={label}
+      aria-label={label}
+    />
+  );
+}
+
 export function Header() {
   const { user, logout } = useAuth();
   const { settings, updateSettings } = useSettings();
+  const { connectionStatus, unreadCount } = useNotifications();
 
   const theme = settings.appearance.theme;
   // For the toggle icon, resolve what the user currently sees.
@@ -45,9 +68,18 @@ export function Header() {
     <div className="apihub-header">
       <div className="apihub-header__left">
         <span className="apihub-header__title">API Development Workspace</span>
+        <WorkspacePresence />
       </div>
 
       <div className="apihub-header__right">
+        <ConnectionDot status={connectionStatus} />
+
+        {unreadCount > 0 && (
+          <span className="apihub-header__notif-badge" aria-label={`${unreadCount} unread notifications`}>
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+
         <button
           className="apihub-header__theme-toggle"
           onClick={() =>

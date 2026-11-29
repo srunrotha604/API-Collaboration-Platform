@@ -51,7 +51,7 @@ public sealed class WorkspaceNotificationService(
         foreach (var notification in notifications)
         {
             await hubContext.Clients
-                .Group(WorkspaceHub.GetWorkspaceGroup(workspaceId))
+                .User(notification.UserId)
                 .SendAsync(
                     "WorkspaceNotificationReceived",
                     MapToResponse(notification),

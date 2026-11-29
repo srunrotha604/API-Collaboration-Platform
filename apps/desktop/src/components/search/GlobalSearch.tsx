@@ -1,5 +1,6 @@
 import "./GlobalSearch.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import type { Collection, CollectionFolder } from "@apihub/types";
 import { collectionService, requestService } from "../../lib/api";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
@@ -385,7 +386,7 @@ export function GlobalSearch() {
               onClick={() => { setQuery(""); inputRef.current?.focus(); }}
               aria-label="Clear search"
             >
-              ×
+              <X size={14} />
             </button>
           )}
           <kbd className="gs-esc-hint">Esc</kbd>

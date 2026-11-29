@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronRight, Folder, FolderOpen, Trash2 } from "lucide-react";
 import type { CollectionFolder } from "@apihub/types";
 
 interface Props {
@@ -48,12 +49,11 @@ export function FolderTree({
                 aria-label={isExpanded ? "Collapse" : "Expand"}
                 style={{ visibility: hasChildren ? "visible" : "hidden" }}
               >
-                <span
+                <ChevronRight
                   className="ft__expand-icon"
-                  style={{ transform: isExpanded ? "rotate(90deg)" : "none" }}
-                >
-                  ▶
-                </span>
+                  size={12}
+                  style={{ transform: isExpanded ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
+                />
               </button>
 
               <button
@@ -63,7 +63,9 @@ export function FolderTree({
                 aria-pressed={isSelected}
               >
                 <span className="ft__folder-icon">
-                  {hasChildren && isExpanded ? "📂" : "📁"}
+                  {hasChildren && isExpanded
+                    ? <FolderOpen size={14} />
+                    : <Folder size={14} />}
                 </span>
                 <span className="ft__folder-name">{folder.name}</span>
               </button>
@@ -75,7 +77,7 @@ export function FolderTree({
                   title="Delete folder"
                   onClick={(e) => { e.stopPropagation(); onDelete(folder); }}
                 >
-                  ×
+                  <Trash2 size={12} />
                 </button>
               )}
             </div>

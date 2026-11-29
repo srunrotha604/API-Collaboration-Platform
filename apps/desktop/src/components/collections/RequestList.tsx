@@ -1,4 +1,5 @@
 import "./RequestList.css";
+import { Trash2 } from "lucide-react";
 import type { ApiRequestListItem } from "@apihub/types";
 
 interface Props {
@@ -49,7 +50,7 @@ export function RequestList({ requests, onSelect, onDelete, selectedRequestId, l
               title="Delete request"
               onClick={(e) => { e.stopPropagation(); onDelete(request); }}
             >
-              ×
+              <Trash2 size={12} />
             </button>
           )}
         </div>

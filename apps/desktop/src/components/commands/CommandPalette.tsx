@@ -1,5 +1,6 @@
 import "./CommandPalette.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { useNavigation } from "../../contexts/NavigationContext";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
 import { useCommandContext } from "../../contexts/CommandContext";
@@ -315,7 +316,7 @@ export function CommandPalette({
               onClick={() => { setQuery(""); inputRef.current?.focus(); }}
               aria-label="Clear"
             >
-              ×
+              <X size={14} />
             </button>
           )}
         </div>

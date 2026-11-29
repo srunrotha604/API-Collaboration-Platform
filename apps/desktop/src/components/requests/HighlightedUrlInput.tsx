@@ -1,5 +1,6 @@
 import "./HighlightedUrlInput.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Lock } from "lucide-react";
 
 // ── Parsing ───────────────────────────────────────────────────────────────────
 
@@ -271,7 +272,7 @@ export function HighlightedUrlInput({
         >
           {/* Header */}
           <div className="hui__card-header">
-            {isSecret && <span className="hui__card-lock">🔒</span>}
+            {isSecret && <Lock size={12} className="hui__card-lock" />}
             <span className="hui__card-key">{`{{${card.segment.key}}}`}</span>
             {!isUnresolved && !hasActiveEnv && (
               <span className="hui__card-badge hui__card-badge--warn">no env</span>
@@ -325,7 +326,7 @@ export function HighlightedUrlInput({
                 disabled={card.saving || card.saved || !card.editValue.trim()}
                 onClick={() => void handleSave()}
               >
-                {card.saved ? "✓ Saved" : card.saving ? "Saving…" : isUnresolved ? "Create variable" : "Update value"}
+                {card.saved ? <><Check size={12} /> Saved</> : card.saving ? "Saving…" : isUnresolved ? "Create variable" : "Update value"}
               </button>
             </>
           ) : (

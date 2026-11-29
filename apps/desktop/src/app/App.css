@@ -39,6 +39,19 @@ html, body, #root {
   --accent:           #6366f1;
 }
 
+/* ── Dark theme explicit (matches applyResolvedTheme setting data-theme="dark") */
+:root[data-theme="dark"],
+html.dark {
+  --background:       #111318;
+  --surface:          #1b1e25;
+  --surface-elevated: #252a35;
+  --foreground:       #f9fafb;
+  --muted:            #9ca3af;
+  --border:           #30343d;
+  --sidebar-bg:       #0f172a;
+  --sidebar-border:   transparent;
+}
+
 /* ── Light theme ──────────────────────────────────────────────────────────── */
 :root[data-theme="light"],
 html.light {

@@ -1,11 +1,11 @@
-/* ── Split-screen auth layout ──────────────────────────────── */
+/* ── Split-screen auth layout ──────────────────────────── */
 .auth-screen {
   display: flex;
   min-height: 100vh;
-  background: #f8fafc;
+  background: var(--background);
 }
 
-/* Left brand panel */
+/* Left brand panel — intentionally always dark */
 .auth-screen__left {
   width: 420px;
   flex-shrink: 0;
@@ -108,7 +108,7 @@
   align-items: center;
   justify-content: center;
   padding: 40px 32px;
-  background: #f8fafc;
+  background: var(--background);
   position: relative;
 }
 
@@ -121,7 +121,7 @@
   gap: 6px;
   font-size: 13.5px;
   font-weight: 500;
-  color: #64748b;
+  color: var(--muted);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -131,8 +131,8 @@
 }
 
 .auth-screen__back:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--surface);
+  color: var(--foreground);
 }
 
 .auth-screen__form-wrap {
@@ -149,34 +149,35 @@
 }
 
 .auth-screen__form-wrap .apihub-auth__form {
-  background: #ffffff;
+  background: var(--surface-elevated);
   padding: 36px;
   border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
 }
 
 .auth-screen__form-wrap .apihub-auth__form h1 {
   font-size: 22px;
   letter-spacing: -0.3px;
-  color: #0f172a;
+  color: var(--foreground);
 }
 
 .auth-screen__form-wrap .apihub-auth__form p {
-  color: #64748b;
+  color: var(--muted);
   font-size: 14px;
 }
 
 .auth-screen__form-wrap .apihub-auth__form input {
   font-size: 14px;
   padding: 10px 12px;
-  border-color: #e2e8f0;
+  border-color: var(--border);
   border-radius: 7px;
-  color: #0f172a;
+  color: var(--foreground);
+  background: var(--surface);
 }
 
 .auth-screen__form-wrap .apihub-auth__form input:focus {
-  outline: 2px solid #6366f1;
+  outline: 2px solid var(--accent, #6366f1);
   outline-offset: -1px;
   border-color: transparent;
 }
@@ -198,49 +199,5 @@
 
   .auth-screen__form-wrap .apihub-auth__form {
     padding: 24px;
-  }
-}
-
-html.dark {
-  & .auth-screen {
-    background: #0f172a;
-  }
-
-  & .auth-screen__right {
-    background: #0f172a;
-  }
-
-  & .auth-screen__back {
-    color: #94a3b8;
-  }
-
-  & .auth-screen__back:hover {
-    background: #1e293b;
-    color: #f1f5f9;
-  }
-
-  & .auth-screen__form-wrap .apihub-auth__form {
-    background: #1e293b;
-    border-color: #334155;
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-  }
-
-  & .auth-screen__form-wrap .apihub-auth__form h1 {
-    color: #f1f5f9;
-  }
-
-  & .auth-screen__form-wrap .apihub-auth__form p {
-    color: #94a3b8;
-  }
-
-  & .auth-screen__form-wrap .apihub-auth__form input {
-    background: #263348;
-    border-color: #334155;
-    color: #f1f5f9;
-  }
-
-  & .auth-screen__form-wrap .apihub-auth__form input:focus {
-    outline-color: #6366f1;
-    border-color: transparent;
   }
 }

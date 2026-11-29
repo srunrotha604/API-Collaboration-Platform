@@ -1,5 +1,6 @@
 import "./RequestEditor.css";
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check } from "lucide-react";
 import type { ApiRequest, HttpMethod } from "@apihub/types";
 import type { RequestExecutionResponse, UpdateApiRequestRequest, ApiRequestFormDataItem, EnvironmentResponse, EnvironmentVariableResponse } from "@apihub/api-client";
 import { ApiError } from "@apihub/api-client";
@@ -408,7 +409,7 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
   if (loadError) {
     return (
       <div className="re">
-        <div className="re__error" role="alert">⚠ {loadError}</div>
+        <div className="re__error" role="alert"><AlertTriangle size={14} /> {loadError}</div>
       </div>
     );
   }
@@ -548,10 +549,10 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
       {/* Banners */}
       {sendError && (
-        <div className="re__error" role="alert">⚠ {sendError}</div>
+        <div className="re__error" role="alert"><AlertTriangle size={14} /> {sendError}</div>
       )}
       {saveError && (
-        <div className="re__error" role="alert">⚠ {saveError}</div>
+        <div className="re__error" role="alert"><AlertTriangle size={14} /> {saveError}</div>
       )}
       {hasVersionConflict && (
         <div className="re__conflict" role="alert">
@@ -582,10 +583,10 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
         </div>
       )}
       {configurationError && (
-        <div className="re__error" role="alert">⚠ {configurationError}</div>
+        <div className="re__error" role="alert"><AlertTriangle size={14} /> {configurationError}</div>
       )}
       {saveSuccess && !isDirty && (
-        <div className="re__success" role="status">✓ Saved.</div>
+        <div className="re__success" role="status"><Check size={14} /> Saved.</div>
       )}
       {showUnsavedWarning && (
         <div className="re__unsaved-warning" role="alert">

@@ -1,5 +1,6 @@
 import "./CollectionExplorer.css";
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, BarChart2, ChevronRight, Download, Folder, FolderOpen, Plus, Trash2, Upload } from "lucide-react";
 import type { ApiRequestListItem, Collection, CollectionFolder, HttpMethod } from "@apihub/types";
 import { collectionService, requestService } from "../../lib/api";
 import { FolderTree } from "./FolderTree";
@@ -427,7 +428,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                 title="Import collection"
                 onClick={() => setShowImport(true)}
               >
-                ⬆
+                <Upload size={14} />
               </button>
               <button
                 type="button"
@@ -436,7 +437,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                 onClick={() => setShowExport(true)}
                 disabled={collections.length === 0}
               >
-                ⬇
+                <Download size={14} />
               </button>
               <button
                 type="button"
@@ -451,7 +452,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
           <div className="ce__body">
             {error && (
               <div className="ce__error" role="alert">
-                <span className="ce__error-icon">⚠</span>
+                <AlertTriangle size={14} className="ce__error-icon" />
                 {error}
               </div>
             )}
@@ -473,7 +474,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
             {!loading && collections.length === 0 && !creatingCollection && (
               <div className="ce__empty">
-                <span className="ce__empty-icon">📂</span>
+                <FolderOpen size={32} className="ce__empty-icon" />
                 <p className="ce__empty-text">No collections yet</p>
                 <p className="ce__empty-hint">
                   Click <strong>+ New</strong> to create your first collection.
@@ -500,8 +501,14 @@ export function CollectionExplorer({ workspaceId }: Props) {
                       ].join(" ").trim()}
                       onClick={() => toggleCollection(collection.id)}
                     >
-                      <span className="ce__chevron">▶</span>
-                      <span className="ce__collection-icon">{isOpen ? "📂" : "📁"}</span>
+                      <ChevronRight
+                        size={12}
+                        className="ce__chevron"
+                        style={{ transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 150ms" }}
+                      />
+                      <span className="ce__collection-icon">
+                        {isOpen ? <FolderOpen size={14} /> : <Folder size={14} />}
+                      </span>
                       <span className="ce__collection-name">{collection.name}</span>
                     </button>
 
@@ -514,7 +521,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                         setCreatingFolderFor(collection.id);
                       }}
                     >
-                      +
+                      <Plus size={13} />
                     </button>
                     <button
                       type="button"
@@ -525,7 +532,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                       title="Collection analytics"
                       onClick={(e) => { e.stopPropagation(); openAnalytics(collection); }}
                     >
-                      📊
+                      <BarChart2 size={13} />
                     </button>
                     <button
                       type="button"
@@ -540,7 +547,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                         }
                       }}
                     >
-                      ×
+                      <Trash2 size={12} />
                     </button>
                   </div>
 

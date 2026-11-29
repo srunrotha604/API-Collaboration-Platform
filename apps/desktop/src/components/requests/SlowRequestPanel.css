@@ -1,7 +1,7 @@
 .slow-request-panel {
   margin: 20px 0;
   padding: 16px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -9,7 +9,7 @@
   margin: 0 0 4px;
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--foreground);
 }
 
 .slow-request-summary {
@@ -27,18 +27,18 @@
 
 .slow-request-summary small {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .slow-request-summary strong {
   font-size: 16px;
-  color: #111827;
+  color: var(--foreground);
 }
 
 .slow-request-panel > p {
   margin: 0;
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .slow-request-list {
@@ -55,26 +55,26 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: rgba(185, 28, 28, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.3);
 }
 
 .slow-request-item > span {
   font-size: 12px;
   font-family: var(--font-mono);
-  color: #374151;
+  color: var(--foreground);
   word-break: break-all;
 }
 
 .slow-request-item > strong {
   font-size: 12px;
-  color: #b91c1c;
+  color: #f87171;
   flex-shrink: 0;
 }
 
 .slow-request-item small {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--muted);
   flex-shrink: 0;
 }
 
@@ -91,93 +91,32 @@
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  color: #374151;
+  color: var(--foreground);
 }
 
 .slow-request-settings select,
 .slow-request-settings input {
   min-width: 160px;
   padding: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
-  color: inherit;
+  background: var(--surface-elevated);
+  color: var(--foreground);
   font-size: 13px;
 }
 
 .slow-request-settings button {
   align-self: flex-end;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
-  color: #374151;
+  background: var(--surface-elevated);
+  color: var(--foreground);
   font-size: 12px;
   cursor: pointer;
   transition: background 150ms;
 }
 
 .slow-request-settings button:hover {
-  background: #f9fafb;
-}
-
-/* ── Dark mode ───────────────────────────────────────────────────────────── */
-html.dark {
-  & .slow-request-panel {
-    border-color: #334155;
-  }
-
-  & .slow-request-panel h3 {
-    color: #f1f5f9;
-  }
-
-  & .slow-request-summary small {
-    color: #64748b;
-  }
-
-  & .slow-request-summary strong {
-    color: #f1f5f9;
-  }
-
-  & .slow-request-panel > p {
-    color: #64748b;
-  }
-
-  & .slow-request-item {
-    background: rgba(185, 28, 28, 0.12);
-    border-color: rgba(248, 113, 113, 0.3);
-  }
-
-  & .slow-request-item > span {
-    color: #cbd5e1;
-  }
-
-  & .slow-request-item > strong {
-    color: #f87171;
-  }
-
-  & .slow-request-item small {
-    color: #64748b;
-  }
-
-  & .slow-request-settings label {
-    color: #cbd5e1;
-  }
-
-  & .slow-request-settings select,
-  & .slow-request-settings input {
-    background: #1e293b;
-    border-color: #334155;
-    color: #cbd5e1;
-  }
-
-  & .slow-request-settings button {
-    background: #1e293b;
-    border-color: #334155;
-    color: #94a3b8;
-  }
-
-  & .slow-request-settings button:hover {
-    background: #263348;
-  }
+  background: var(--surface);
 }
