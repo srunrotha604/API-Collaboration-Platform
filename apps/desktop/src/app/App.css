@@ -9,6 +9,7 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* ── Design tokens — dark (default) ───────────────────────────────────────── */
 :root {
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, monospace;
@@ -23,4 +24,30 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
+
+  /* Color tokens */
+  --background:       #111318;
+  --surface:          #1b1e25;
+  --surface-elevated: #252a35;
+  --foreground:       #f9fafb;
+  --muted:            #9ca3af;
+  --border:           #30343d;
+  --sidebar-bg:       #0f172a;
+  --sidebar-border:   transparent;
+
+  /* Accent (overridden inline when user changes preference) */
+  --accent:           #6366f1;
+}
+
+/* ── Light theme ──────────────────────────────────────────────────────────── */
+:root[data-theme="light"],
+html.light {
+  --background:       #ffffff;
+  --surface:          #f5f6f8;
+  --surface-elevated: #ffffff;
+  --foreground:       #171717;
+  --muted:            #6b7280;
+  --border:           #e5e7eb;
+  --sidebar-bg:       #f8fafc;
+  --sidebar-border:   #e2e8f0;
 }

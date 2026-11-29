@@ -28,9 +28,14 @@ interface Props {
 export function NavigationProvider({ children, workspaceId }: Props) {
   const [history, setHistory] = useState<NavigationDestination[]>([INITIAL]);
 
-  // Reset to workspace-overview whenever the active workspace changes.
+  // Reset to workspace-overview whenever the active workspace changes,
+  // but stay on app-settings so Settings remains accessible across workspaces.
   useEffect(() => {
-    setHistory([INITIAL]);
+    setHistory((prev) => {
+      const current = prev[prev.length - 1];
+      if (current.type === "app-settings") return prev;
+      return [INITIAL];
+    });
   }, [workspaceId]);
 
   const navigate = useCallback((destination: NavigationDestination) => {

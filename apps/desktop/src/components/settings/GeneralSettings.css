@@ -1,0 +1,118 @@
+.gen-settings {
+  padding: 24px;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.gen-settings__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--foreground, #f1f5f9);
+  margin: 0 0 4px;
+}
+
+.gen-settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border, #334155);
+}
+.gen-settings__section:last-child { border-bottom: none; padding-bottom: 0; }
+
+.gen-settings__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.gen-settings__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.gen-settings__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground, #f1f5f9);
+}
+
+.gen-settings__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted, #64748b);
+  line-height: 1.5;
+}
+
+.gen-settings__error {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #ef4444;
+}
+
+/* Badge */
+.gen-settings__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  width: fit-content;
+}
+
+.gen-settings__badge--pending {
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  color: #f59e0b;
+  border: 1px solid color-mix(in srgb, #f59e0b 30%, transparent);
+}
+
+/* Toggle */
+.gen-settings__toggle {
+  flex-shrink: 0;
+  margin-top: 2px;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--border, #334155);
+  border: none;
+  cursor: pointer;
+  transition: background 150ms;
+  outline: none;
+}
+.gen-settings__toggle--on { background: var(--accent, #6366f1); }
+.gen-settings__toggle:disabled { opacity: 0.4; cursor: not-allowed; }
+.gen-settings__toggle:focus-visible { box-shadow: 0 0 0 2px var(--accent, #6366f1); }
+
+.gen-settings__toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms;
+  pointer-events: none;
+}
+.gen-settings__toggle--on .gen-settings__toggle-thumb { transform: translateX(20px); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

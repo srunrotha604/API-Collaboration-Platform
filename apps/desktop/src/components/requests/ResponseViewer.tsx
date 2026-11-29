@@ -1,6 +1,13 @@
 import { useState } from "react";
 import "./ResponseViewer.css";
 import type { RequestExecutionResponse } from "@apihub/api-client";
+import { useSettings } from "../../contexts/SettingsContext";
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1_048_576) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
 
 interface ResponseViewerProps {
   response: RequestExecutionResponse | null;
@@ -10,6 +17,8 @@ type ResponseTab = "body" | "headers" | "details";
 
 export function ResponseViewer({ response }: ResponseViewerProps) {
   const [activeTab, setActiveTab] = useState<ResponseTab>("body");
+  const { settings } = useSettings();
+  const previewLimit = settings.requests.responsePreviewLimit;
 
   if (!response) {
     return (
@@ -19,12 +28,16 @@ export function ResponseViewer({ response }: ResponseViewerProps) {
     );
   }
 
+  const rawBody = response.responseBody ?? "";
+  const previewTruncated = rawBody.length > previewLimit;
+  const bodyForDisplay = previewTruncated ? rawBody.slice(0, previewLimit) : rawBody;
+
   const formattedBody = (() => {
-    if (!response.responseBody) return "No response body";
+    if (!bodyForDisplay) return "No response body";
     try {
-      return JSON.stringify(JSON.parse(response.responseBody), null, 2);
+      return JSON.stringify(JSON.parse(bodyForDisplay), null, 2);
     } catch {
-      return response.responseBody;
+      return bodyForDisplay;
     }
   })();
 
@@ -60,7 +73,13 @@ export function ResponseViewer({ response }: ResponseViewerProps) {
       )}
 
       {response.responseBodyTruncated && (
-        <div className="response-warning">Response body was truncated at 5 MiB.</div>
+        <div className="response-warning">Response body was truncated by the server at 5 MiB.</div>
+      )}
+
+      {!response.responseBodyTruncated && previewTruncated && (
+        <div className="response-warning">
+          Preview limited to {formatBytes(previewLimit)} — full response is preserved in execution history.
+        </div>
       )}
 
       <nav className="response-tabs">

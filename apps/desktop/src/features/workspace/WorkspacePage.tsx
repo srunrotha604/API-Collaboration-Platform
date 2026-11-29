@@ -5,6 +5,7 @@ import { WorkspaceMemberManagement } from "../workspaces/WorkspaceMemberManageme
 import { WorkspaceInvitations } from "../workspaces/WorkspaceInvitations";
 import { CollectionExplorer } from "../../components/collections/CollectionExplorer";
 import { EnvironmentManager } from "../../components/environments/EnvironmentManager";
+import { SettingsPage } from "../../pages/settings/SettingsPage";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
 import { useNavigation } from "../../contexts/NavigationContext";
 
@@ -48,6 +49,9 @@ export function WorkspacePage() {
       ) : (
         <div className="wp-scroll">Select a workspace to view collections.</div>
       );
+
+    case "app-settings":
+      return <SettingsPage initialSection={dest.section} />;
 
     default:
       return <div className="wp-scroll"><WorkspaceOverview /></div>;

@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
+import "./WorkspaceSettings.css";
 import { workspaceService } from "../../lib/api";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
+import { useSettings } from "../../contexts/SettingsContext";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 
 export function WorkspaceSettings() {
   const { selectedWorkspace, reloadWorkspaces, currentRole } = useWorkspace();
+  const { settings } = useSettings();
+  const { confirmBeforeDelete } = settings.general;
 
   const canManageWorkspace = currentRole === "Owner";
 
@@ -24,7 +28,7 @@ export function WorkspaceSettings() {
   }, [selectedWorkspace]);
 
   if (!selectedWorkspace) {
-    return <p>Select a workspace first.</p>;
+    return <p className="ws-settings__no-perm">Select a workspace first.</p>;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -72,64 +76,102 @@ export function WorkspaceSettings() {
     }
   }
 
+  function handleDeleteClick() {
+    if (!confirmBeforeDelete) {
+      void handleDelete();
+    } else {
+      setShowDeleteDialog(true);
+    }
+  }
+
   return (
-    <section>
-      <h1>Workspace settings</h1>
-      <p>Manage your workspace information.</p>
+    <div className="ws-settings">
+      <header className="ws-settings__header">
+        <h1 className="ws-settings__title">Workspace Settings</h1>
+        <p className="ws-settings__subtitle">Manage your workspace information and preferences.</p>
+      </header>
 
       <form onSubmit={handleSubmit}>
-        <label>
-          Workspace name
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-            maxLength={100}
-          />
-        </label>
+        <div className="ws-settings__card">
+          <h2 className="ws-settings__card-title">General</h2>
 
-        <label>
-          Workspace slug
-          <input
-            value={selectedWorkspace.slug}
-            readOnly
-            disabled
-          />
-        </label>
+          <div className="ws-settings__fields">
+            <div className="ws-settings__field">
+              <label className="ws-settings__label" htmlFor="ws-name">
+                Workspace name
+              </label>
+              <input
+                id="ws-name"
+                className="ws-settings__input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={100}
+                placeholder="My Workspace"
+              />
+            </div>
 
-        {error && <p role="alert">{error}</p>}
-        {success && <p>Workspace updated successfully.</p>}
+            <div className="ws-settings__field">
+              <label className="ws-settings__label" htmlFor="ws-slug">
+                Slug
+              </label>
+              <input
+                id="ws-slug"
+                className="ws-settings__input ws-settings__input--readonly"
+                value={selectedWorkspace.slug}
+                readOnly
+                disabled
+              />
+              <p className="ws-settings__input-hint">Slugs cannot be changed after creation.</p>
+            </div>
+          </div>
 
-        {canManageWorkspace ? (
-          <button type="submit" disabled={loading}>
-            {loading ? "Saving..." : "Save changes"}
-          </button>
-        ) : (
-          <p>You don't have permission to manage workspace settings.</p>
-        )}
+          {error && <p className="ws-settings__error" role="alert">{error}</p>}
+          {success && <p className="ws-settings__success">Workspace updated successfully.</p>}
+
+          <div className="ws-settings__actions">
+            {canManageWorkspace ? (
+              <button className="ws-settings__save-btn" type="submit" disabled={loading}>
+                {loading ? "Saving…" : "Save changes"}
+              </button>
+            ) : (
+              <p className="ws-settings__no-perm">You don't have permission to manage workspace settings.</p>
+            )}
+          </div>
+        </div>
       </form>
 
       {canManageWorkspace && (
-        <button
-          type="button"
-          onClick={() => setShowDeleteDialog(true)}
-        >
-          Delete workspace
-        </button>
+        <div className="ws-settings__danger-card">
+          <div className="ws-settings__danger-info">
+            <p className="ws-settings__danger-title">Delete workspace</p>
+            <p className="ws-settings__danger-desc">
+              Permanently removes this workspace and all its data. This cannot be undone.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ws-settings__delete-btn"
+            onClick={handleDeleteClick}
+          >
+            Delete workspace
+          </button>
+        </div>
       )}
 
-      {deleteError && <p role="alert">{deleteError}</p>}
+      {deleteError && <p className="ws-settings__error" role="alert" style={{ marginTop: 12 }}>{deleteError}</p>}
 
       {showDeleteDialog && (
         <ConfirmDialog
           title="Delete workspace?"
-          message={`Are you sure you want to delete "${selectedWorkspace.name}"? This action cannot be undone.`}
+          description={`Are you sure you want to delete "${selectedWorkspace.name}"? This action cannot be undone.`}
           confirmLabel="Delete workspace"
+          destructive
           loading={deleting}
-          onConfirm={handleDelete}
+          onConfirm={() => void handleDelete()}
           onCancel={() => setShowDeleteDialog(false)}
         />
       )}
-    </section>
+    </div>
   );
 }

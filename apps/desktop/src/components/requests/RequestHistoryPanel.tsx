@@ -1,5 +1,7 @@
 import "./RequestHistoryPanel.css";
 import { useCallback, useEffect, useState } from "react";
+import { ConfirmDialog } from "../common/ConfirmDialog";
+import { useSettings } from "../../contexts/SettingsContext";
 import { requestHistoryService } from "../../lib/api";
 import { formatDuration, formatDateTime, timeAgo, getHttpStatusLabel } from "@apihub/utils";
 import { HistoryComparisonView } from "./HistoryComparisonView";
@@ -33,6 +35,9 @@ export function RequestHistoryPanel({
   requestId,
   refreshKey = 0,
 }: RequestHistoryPanelProps) {
+  const { settings } = useSettings();
+  const { confirmBeforeDelete } = settings.general;
+
   const [history, setHistory] = useState<PagedResponse<RequestHistoryResponse> | null>(null);
   const [statistics, setStatistics] = useState<RequestHistoryStatisticsResponse | null>(null);
   const [page, setPage] = useState(1);
@@ -40,6 +45,7 @@ export function RequestHistoryPanel({
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteHistoryTarget, setDeleteHistoryTarget] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -93,12 +99,10 @@ export function RequestHistoryPanel({
     setExpandedId((current) => (current === id ? null : id));
   }
 
-  async function handleDelete(historyId: string) {
-    const confirmed = window.confirm("Delete this execution history entry?");
-    if (!confirmed) return;
-
+  async function executeDeleteHistory(historyId: string) {
     setDeletingId(historyId);
     setActionError(null);
+    setDeleteHistoryTarget(null);
 
     try {
       await requestHistoryService.deleteOne(workspaceId, collectionId, requestId, historyId);
@@ -118,6 +122,14 @@ export function RequestHistoryPanel({
     }
   }
 
+  function handleDelete(historyId: string) {
+    if (!confirmBeforeDelete) {
+      void executeDeleteHistory(historyId);
+    } else {
+      setDeleteHistoryTarget(historyId);
+    }
+  }
+
   function toggleComparisonSelection(historyId: string) {
     setSelectedForComparison((current) => {
       if (current.includes(historyId)) {
@@ -129,6 +141,14 @@ export function RequestHistoryPanel({
       return [...current, historyId];
     });
     setShowComparison(false);
+  }
+
+  function handleClearClick() {
+    if (!confirmBeforeDelete) {
+      void handleClearHistory();
+    } else {
+      setConfirmClear(true);
+    }
   }
 
   async function handleClearHistory() {
@@ -190,7 +210,7 @@ export function RequestHistoryPanel({
         <div style={{ display: "flex", gap: "8px" }}>
           <button
             type="button"
-            onClick={() => setConfirmClear(true)}
+            onClick={handleClearClick}
             disabled={clearing || loading || !history || history.totalCount === 0}
           >
             Clear history
@@ -205,21 +225,6 @@ export function RequestHistoryPanel({
           </button>
         </div>
       </div>
-
-      {confirmClear && (
-        <div className="history-clear-confirm">
-          <p>
-            Are you sure you want to delete all execution history for this request?
-            This action cannot be undone.
-          </p>
-          <button type="button" onClick={() => void handleClearHistory()} disabled={clearing}>
-            {clearing ? "Clearing..." : "Confirm clear"}
-          </button>
-          <button type="button" onClick={() => setConfirmClear(false)} disabled={clearing}>
-            Cancel
-          </button>
-        </div>
-      )}
 
       {actionError && <p className="history-error">{actionError}</p>}
 
@@ -460,6 +465,30 @@ export function RequestHistoryPanel({
             Next
           </button>
         </div>
+      )}
+
+      {deleteHistoryTarget && (
+        <ConfirmDialog
+          title="Delete execution?"
+          description="Remove this history entry? This cannot be undone."
+          confirmLabel="Delete"
+          destructive
+          loading={deletingId === deleteHistoryTarget}
+          onConfirm={() => void executeDeleteHistory(deleteHistoryTarget)}
+          onCancel={() => setDeleteHistoryTarget(null)}
+        />
+      )}
+
+      {confirmClear && (
+        <ConfirmDialog
+          title="Clear all history?"
+          description="Delete all execution history for this request? This cannot be undone."
+          confirmLabel="Clear history"
+          destructive
+          loading={clearing}
+          onConfirm={() => void handleClearHistory()}
+          onCancel={() => setConfirmClear(false)}
+        />
       )}
     </section>
   );

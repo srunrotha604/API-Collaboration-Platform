@@ -13,7 +13,7 @@
   margin-bottom: 28px;
   font-size: 18px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--foreground, #f8fafc);
   letter-spacing: -0.3px;
 }
 
@@ -23,7 +23,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+  background: linear-gradient(135deg, var(--accent, #6366f1) 0%, #3b82f6 100%);
   border-radius: 8px;
   color: #fff;
   flex-shrink: 0;
@@ -44,7 +44,7 @@
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--muted, #94a3b8);
   text-align: left;
   font-size: 13.5px;
   font-weight: 500;
@@ -60,41 +60,17 @@
 }
 
 .apihub-sidebar__item:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #e2e8f0;
+  background: rgba(128, 128, 128, 0.1);
+  color: var(--foreground, #e2e8f0);
 }
 
 .apihub-sidebar__item--active {
-  background: rgba(99, 102, 241, 0.2);
-  color: #a5b4fc;
+  background: color-mix(in srgb, var(--accent, #6366f1) 18%, transparent);
+  color: color-mix(in srgb, var(--accent, #6366f1) 80%, white);
   font-weight: 600;
 }
 
 .apihub-sidebar__item--active .apihub-sidebar__item-icon {
   opacity: 1;
-  color: #818cf8;
-}
-
-html.light {
-  & .apihub-sidebar__brand {
-    color: #0f172a;
-  }
-
-  & .apihub-sidebar__item {
-    color: #64748b;
-  }
-
-  & .apihub-sidebar__item:hover {
-    background: rgba(0, 0, 0, 0.05);
-    color: #0f172a;
-  }
-
-  & .apihub-sidebar__item--active {
-    background: rgba(99, 102, 241, 0.1);
-    color: #4f46e5;
-  }
-
-  & .apihub-sidebar__item--active .apihub-sidebar__item-icon {
-    color: #6366f1;
-  }
+  color: var(--accent, #818cf8);
 }

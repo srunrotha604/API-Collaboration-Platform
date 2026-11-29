@@ -26,3 +26,5 @@ export type {
 } from "./components/layout/WorkspaceSwitcher";
 export { ThemeProvider, useTheme } from "./providers/ThemeProvider";
 export type { Theme, ResolvedTheme } from "./providers/ThemeProvider";
+export { ConfirmDialog } from "./components/feedback/ConfirmDialog";
+export type { ConfirmDialogProps } from "./components/feedback/ConfirmDialog";

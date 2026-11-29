@@ -11,7 +11,7 @@ export type WorkspaceSection =
   | "settings";
 
 export interface WorkspaceSidebarProps {
-  activeSection: WorkspaceSection;
+  activeSection: WorkspaceSection | null;
   onNavigate: (section: WorkspaceSection) => void;
 }
 

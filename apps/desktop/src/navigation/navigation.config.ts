@@ -1,7 +1,7 @@
 import type { WorkspaceSection } from "@apihub/ui";
 import type { NavigationDestination } from "./navigation.types";
 
-export function destinationToSection(dest: NavigationDestination): WorkspaceSection {
+export function destinationToSection(dest: NavigationDestination): WorkspaceSection | null {
   switch (dest.type) {
     case "workspace-overview": return "overview";
     case "workspace-members": return "members";
@@ -12,6 +12,7 @@ export function destinationToSection(dest: NavigationDestination): WorkspaceSect
     case "collection-explorer":
     case "collection-analytics":
     case "request-editor": return "collections";
+    case "app-settings": return null;
   }
 }
 

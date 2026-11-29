@@ -1,0 +1,129 @@
+.cd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 50%);
+  animation: cd-fade-in 120ms ease;
+}
+
+@keyframes cd-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.cd {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 12px;
+  background: var(--surface, #1e293b);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 40%);
+  animation: cd-slide-in 150ms ease;
+}
+
+@keyframes cd-slide-in {
+  from { transform: translateY(-8px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.cd__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin-bottom: 16px;
+  font-size: 1.125rem;
+  flex-shrink: 0;
+}
+
+.cd__icon--destructive {
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  color: #ef4444;
+}
+
+.cd__icon--default {
+  background: color-mix(in srgb, var(--accent, #6366f1) 15%, transparent);
+  color: var(--accent, #6366f1);
+}
+
+.cd__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--foreground, #f1f5f9);
+  margin: 0 0 8px;
+}
+
+.cd__description {
+  font-size: 0.875rem;
+  color: var(--muted, #94a3b8);
+  margin: 0 0 24px;
+  line-height: 1.55;
+}
+
+.cd__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Cancel button */
+.cd__cancel-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground, #f1f5f9);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms;
+}
+
+.cd__cancel-btn:hover:not(:disabled) {
+  background: var(--surface-hover, #334155);
+}
+
+.cd__cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Confirm button */
+.cd__confirm-btn {
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms, background 150ms;
+}
+
+.cd__confirm-btn--default {
+  background: var(--accent, #6366f1);
+  color: #fff;
+}
+
+.cd__confirm-btn--default:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.cd__confirm-btn--destructive {
+  background: #ef4444;
+  color: #fff;
+}
+
+.cd__confirm-btn--destructive:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+.cd__confirm-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -11,15 +12,29 @@ import {
   persistSettings,
   resetToDefaults,
 } from "../settings/settings.service";
+import {
+  applyTheme,
+  applyAccentColor,
+  cleanupTheme,
+  resolveAccentColor,
+} from "../lib/theme-manager";
 
 // ── Types ──────────────────────────────────────────────────────────────────
+
+/** Deeply partial patch — any section or individual field may be omitted. */
+type SettingsPatch = {
+  appearance?: Partial<AppSettings["appearance"]>;
+  editor?:     Partial<AppSettings["editor"]>;
+  requests?:   Partial<AppSettings["requests"]>;
+  general?:    Partial<AppSettings["general"]>;
+};
 
 interface SettingsContextValue {
   settings: AppSettings;
   /** Merge a partial update into the current settings. Nested sections are
    *  merged, so updateSettings({ editor: { fontSize: 16 } }) only changes
    *  fontSize without touching other editor keys. */
-  updateSettings: (patch: Partial<AppSettings>) => void;
+  updateSettings: (patch: SettingsPatch) => void;
   resetSettings: () => void;
 }
 
@@ -30,7 +45,7 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(getSettings);
 
-  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+  const updateSettings = useCallback((patch: SettingsPatch) => {
     setSettings((prev) => {
       const next: AppSettings = {
         appearance: {
@@ -59,6 +74,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const defaults = resetToDefaults();
     setSettings(defaults);
   }, []);
+
+  // Apply theme and accent whenever appearance changes.
+  useEffect(() => {
+    applyTheme(settings.appearance.theme);
+    applyAccentColor(resolveAccentColor(settings.appearance.accentColor));
+    return cleanupTheme;
+  }, [settings.appearance.theme, settings.appearance.accentColor]);
 
   const value = useMemo(
     () => ({ settings, updateSettings, resetSettings }),

@@ -12,10 +12,10 @@
 
 /* ── Modal ───────────────────────────────────────────────────────────────── */
 .cp-modal {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18), 0 4px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.2);
   width: 560px;
   max-width: 90vw;
   max-height: 68vh;
@@ -30,12 +30,12 @@
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border);
 }
 
 .cp-input-icon {
   flex-shrink: 0;
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .cp-input {
@@ -43,13 +43,13 @@
   border: none;
   outline: none;
   font-size: 15px;
-  color: #111827;
+  color: var(--foreground);
   background: transparent;
   min-width: 0;
 }
 
 .cp-input::placeholder {
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .cp-clear-btn {
@@ -59,13 +59,13 @@
   cursor: pointer;
   font-size: 18px;
   line-height: 1;
-  color: #9ca3af;
+  color: var(--muted);
   padding: 0 2px;
   transition: color 0.1s;
 }
 
 .cp-clear-btn:hover {
-  color: #374151;
+  color: var(--foreground);
 }
 
 /* ── Body ────────────────────────────────────────────────────────────────── */
@@ -78,7 +78,7 @@
 .cp-empty {
   padding: 32px 20px;
   text-align: center;
-  color: #9ca3af;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -99,7 +99,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .cp-group__items {
@@ -121,7 +121,7 @@
 
 .cp-item:hover,
 .cp-item--selected {
-  background: #f3f4f6;
+  background: var(--surface);
 }
 
 .cp-item--disabled {
@@ -138,7 +138,7 @@
   flex: 1;
   font-size: 13px;
   font-weight: 500;
-  color: #111827;
+  color: var(--foreground);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -153,7 +153,7 @@
 
 .cp-item__desc {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--muted);
   white-space: nowrap;
   max-width: 220px;
   overflow: hidden;
@@ -163,9 +163,9 @@
 .cp-item__shortcut {
   font-size: 10px;
   font-family: inherit;
-  color: #6b7280;
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 2px 6px;
   white-space: nowrap;
@@ -177,9 +177,9 @@
   align-items: center;
   gap: 14px;
   padding: 8px 16px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border);
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .cp-footer__shortcut {
@@ -193,80 +193,10 @@
   display: inline-block;
   font-size: 10px;
   font-family: inherit;
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 3px;
   padding: 1px 4px;
   margin-right: 1px;
-}
-
-/* ── Dark mode ───────────────────────────────────────────────────────────── */
-html.dark {
-  & .cp-modal {
-    background: #1e2024;
-    border-color: #3a3d42;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.3);
-  }
-
-  & .cp-input-row {
-    border-bottom-color: #3a3d42;
-  }
-
-  & .cp-input {
-    color: #f3f4f6;
-  }
-
-  & .cp-input::placeholder {
-    color: #6b7280;
-  }
-
-  & .cp-clear-btn {
-    color: #6b7280;
-  }
-
-  & .cp-clear-btn:hover {
-    color: #d1d5db;
-  }
-
-  & .cp-group__label {
-    color: #6b7280;
-  }
-
-  & .cp-item:hover,
-  & .cp-item--selected {
-    background: #2d3038;
-  }
-
-  & .cp-item--disabled:hover,
-  & .cp-item--disabled.cp-item--selected {
-    background: transparent;
-  }
-
-  & .cp-item__label {
-    color: #f3f4f6;
-  }
-
-  & .cp-item__desc {
-    color: #6b7280;
-  }
-
-  & .cp-item__shortcut {
-    background: #2d3038;
-    border-color: #3a3d42;
-    color: #9ca3af;
-  }
-
-  & .cp-footer {
-    border-top-color: #3a3d42;
-  }
-
-  & .cp-footer kbd {
-    background: #2d3038;
-    border-color: #3a3d42;
-    color: #9ca3af;
-  }
-
-  & .cp-empty {
-    color: #6b7280;
-  }
+  color: var(--muted);
 }

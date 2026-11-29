@@ -1,6 +1,6 @@
 import "./Header.css";
 import { useAuth } from "../../app/providers/AuthProvider";
-import { useTheme } from "@apihub/ui";
+import { useSettings } from "../../contexts/SettingsContext";
 
 function SunIcon() {
   return (
@@ -28,7 +28,14 @@ function MoonIcon() {
 
 export function Header() {
   const { user, logout } = useAuth();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { settings, updateSettings } = useSettings();
+
+  const theme = settings.appearance.theme;
+  // For the toggle icon, resolve what the user currently sees.
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const initials = user?.email
     ? user.email.slice(0, 2).toUpperCase()
@@ -43,10 +50,14 @@ export function Header() {
       <div className="apihub-header__right">
         <button
           className="apihub-header__theme-toggle"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={() =>
+            updateSettings({
+              appearance: { theme: isDark ? "light" : "dark" },
+            })
+          }
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
         >
-          {resolvedTheme === "dark" ? <SunIcon /> : <MoonIcon />}
+          {isDark ? <SunIcon /> : <MoonIcon />}
         </button>
 
         <div className="apihub-header__user">

@@ -1,0 +1,101 @@
+export type SettingsSection =
+  | "appearance"
+  | "editor"
+  | "requests"
+  | "general"
+  | "keyboard-shortcuts";
+
+export interface SettingsNavItem {
+  section: SettingsSection;
+  label: string;
+  description: string;
+}
+
+export const SETTINGS_NAV: SettingsNavItem[] = [
+  {
+    section: "appearance",
+    label: "Appearance",
+    description: "Theme and accent color",
+  },
+  {
+    section: "editor",
+    label: "Editor",
+    description: "Font size, tab size, word wrap, and minimap",
+  },
+  {
+    section: "requests",
+    label: "Requests",
+    description: "Timeout, follow redirects, and response preview limit",
+  },
+  {
+    section: "general",
+    label: "General",
+    description: "Launch at startup and confirm before delete",
+  },
+  {
+    section: "keyboard-shortcuts",
+    label: "Keyboard Shortcuts",
+    description: "View and toggle keyboard shortcuts",
+  },
+];
+
+/** Flat list of searchable setting entries. */
+export interface SettingEntry {
+  section: SettingsSection;
+  name: string;
+  keywords: string[];
+}
+
+export const SETTINGS_INDEX: SettingEntry[] = [
+  // Appearance
+  { section: "appearance", name: "Theme", keywords: ["theme", "dark", "light", "system", "color", "mode"] },
+  { section: "appearance", name: "Accent Color", keywords: ["accent", "color", "indigo", "blue", "purple", "green", "orange", "red"] },
+
+  // Editor
+  { section: "editor", name: "Font Size", keywords: ["font", "size", "text", "editor", "px"] },
+  { section: "editor", name: "Tab Size", keywords: ["tab", "indent", "spaces", "editor"] },
+  { section: "editor", name: "Word Wrap", keywords: ["word", "wrap", "line", "scroll", "editor"] },
+  { section: "editor", name: "Minimap", keywords: ["minimap", "overview", "scroll", "editor"] },
+
+  // Requests
+  { section: "requests", name: "Follow Redirects", keywords: ["redirect", "follow", "http", "request"] },
+  { section: "requests", name: "Request Timeout", keywords: ["timeout", "time", "seconds", "request", "execution"] },
+  { section: "requests", name: "Response Preview Limit", keywords: ["preview", "limit", "response", "kb", "mb", "truncate", "body"] },
+
+  // General
+  { section: "general", name: "Launch at Startup", keywords: ["startup", "launch", "start", "login", "autostart", "boot"] },
+  { section: "general", name: "Confirm Before Delete", keywords: ["confirm", "delete", "dialog", "warning", "confirmation"] },
+
+  // Keyboard shortcuts
+  { section: "keyboard-shortcuts", name: "Keyboard Shortcuts", keywords: ["keyboard", "shortcut", "keybinding", "hotkey", "ctrl", "cmd"] },
+];
+
+/** Returns sections that have at least one entry matching the query. */
+export function searchSettings(query: string): SettingsSection[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+
+  const matched = new Set<SettingsSection>();
+
+  for (const entry of SETTINGS_INDEX) {
+    const haystack = [entry.name, ...entry.keywords].join(" ").toLowerCase();
+    if (haystack.includes(q)) {
+      matched.add(entry.section);
+    }
+  }
+
+  return SETTINGS_NAV
+    .filter((nav) => matched.has(nav.section))
+    .map((nav) => nav.section);
+}
+
+/** Returns individual setting entries matching the query. */
+export function searchSettingEntries(query: string): SettingEntry[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+
+  return SETTINGS_INDEX.filter((entry) => {
+    const haystack = [entry.name, ...entry.keywords].join(" ").toLowerCase();
+    return haystack.includes(q);
+  });
+}

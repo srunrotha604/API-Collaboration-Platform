@@ -10,7 +10,7 @@
   gap: 6px;
   margin-bottom: 4px;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--muted);
   cursor: pointer;
   user-select: none;
 }
@@ -19,7 +19,7 @@
   width: 13px;
   height: 13px;
   cursor: pointer;
-  accent-color: #2563eb;
+  accent-color: var(--accent, #2563eb);
 }
 
 .kve__header,
@@ -32,8 +32,8 @@
 
 .kve__header {
   padding: 0 2px 4px;
-  border-bottom: 1px solid #e5e7eb;
-  color: #9ca3af;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -45,30 +45,30 @@
   width: 15px;
   height: 15px;
   cursor: pointer;
-  accent-color: #2563eb;
+  accent-color: var(--accent, #2563eb);
 }
 
 .kve__input {
   width: 100%;
   min-width: 0;
   padding: 7px 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 13px;
   font-family: var(--font-mono);
-  color: #111827;
-  background: #fff;
+  color: var(--foreground);
+  background: var(--surface-elevated);
   outline: none;
   transition: border-color 150ms, opacity 150ms;
 }
 
 .kve__input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 20%, transparent);
 }
 
 .kve__input::placeholder {
-  color: #9ca3af;
+  color: var(--muted);
 }
 
 .kve__input--disabled {
@@ -77,10 +77,10 @@
 
 .kve__remove-btn {
   padding: 6px 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--muted);
   font-size: 12px;
   cursor: pointer;
   transition: background 150ms, color 150ms, border-color 150ms;
@@ -88,76 +88,26 @@
 }
 
 .kve__remove-btn:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.15);
+  border-color: rgba(185, 28, 28, 0.3);
+  color: #fca5a5;
 }
 
 .kve__add-btn {
   align-self: flex-start;
   margin-top: 4px;
   padding: 6px 12px;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--border);
   border-radius: 6px;
   background: transparent;
-  color: #6b7280;
+  color: var(--muted);
   font-size: 13px;
   cursor: pointer;
   transition: background 150ms, border-color 150ms, color 150ms;
 }
 
 .kve__add-btn:hover {
-  background: #f9fafb;
-  border-color: #9ca3af;
-  color: #374151;
-}
-
-/* ── Dark mode ───────────────────────────────────────────────────────────── */
-html.dark {
-  & .kve__filter {
-    color: #64748b;
-  }
-
-  & .kve__header {
-    border-bottom-color: #334155;
-    color: #64748b;
-  }
-
-  & .kve__input {
-    background: #1e293b;
-    color: #f1f5f9;
-    border-color: #334155;
-  }
-
-  & .kve__input:focus {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-    background: #263348;
-  }
-
-  & .kve__input::placeholder {
-    color: #64748b;
-  }
-
-  & .kve__remove-btn {
-    border-color: #334155;
-    color: #64748b;
-  }
-
-  & .kve__remove-btn:hover {
-    background: rgba(185, 28, 28, 0.15);
-    border-color: rgba(185, 28, 28, 0.3);
-    color: #fca5a5;
-  }
-
-  & .kve__add-btn {
-    border-color: #334155;
-    color: #64748b;
-  }
-
-  & .kve__add-btn:hover {
-    background: #1e293b;
-    border-color: #475569;
-    color: #94a3b8;
-  }
+  background: var(--surface);
+  border-color: var(--muted);
+  color: var(--foreground);
 }

@@ -3,13 +3,20 @@ import type { WorkspaceMemberListItem } from "@apihub/api-client";
 
 import { workspaceMemberService } from "../../lib/api";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
+import { useSettings } from "../../contexts/SettingsContext";
+import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 
 export function WorkspaceMemberManagement() {
   const { selectedWorkspace, currentRole } = useWorkspace();
+  const { settings } = useSettings();
+  const { confirmBeforeDelete } = settings.general;
 
   const [members, setMembers] = useState<WorkspaceMemberListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [removingUserId, setRemovingUserId] = useState<string | null>(null);
+  const [removePending, setRemovePending] = useState<WorkspaceMemberListItem | null>(null);
 
   const canManageMembers =
     currentRole === "Owner" || currentRole === "Admin";
@@ -84,25 +91,15 @@ export function WorkspaceMemberManagement() {
     }
   }
 
-  async function handleRemove(userId: string) {
+  async function executeRemove(userId: string) {
     if (!selectedWorkspace) return;
 
-    const confirmed = window.confirm(
-      "Are you sure you want to remove this member?"
-    );
-
-    if (!confirmed) return;
+    setRemovingUserId(userId);
+    setError(null);
 
     try {
-      await workspaceMemberService.remove(
-        selectedWorkspace.id,
-        userId
-      );
-
-      const updated = await workspaceMemberService.list(
-        selectedWorkspace.id
-      );
-
+      await workspaceMemberService.remove(selectedWorkspace.id, userId);
+      const updated = await workspaceMemberService.list(selectedWorkspace.id);
       setMembers(updated);
     } catch (err) {
       setError(
@@ -110,6 +107,17 @@ export function WorkspaceMemberManagement() {
           ? err.message
           : "Failed to remove member."
       );
+    } finally {
+      setRemovingUserId(null);
+      setRemovePending(null);
+    }
+  }
+
+  function handleRemoveClick(member: WorkspaceMemberListItem) {
+    if (!confirmBeforeDelete) {
+      void executeRemove(member.userId);
+    } else {
+      setRemovePending(member);
     }
   }
 
@@ -153,13 +161,28 @@ export function WorkspaceMemberManagement() {
                 <option value="Admin">Admin</option>
               </select>
 
-              <button onClick={() => handleRemove(member.userId)}>
-                Remove
+              <button
+                onClick={() => handleRemoveClick(member)}
+                disabled={removingUserId === member.userId}
+              >
+                {removingUserId === member.userId ? "Removing…" : "Remove"}
               </button>
             </div>
           )}
         </div>
       ))}
+
+      {removePending && (
+        <ConfirmDialog
+          title="Remove member?"
+          description={`Remove ${removePending.displayName ?? removePending.email} from this workspace? They will lose access immediately.`}
+          confirmLabel="Remove member"
+          destructive
+          loading={removingUserId === removePending.userId}
+          onConfirm={() => void executeRemove(removePending.userId)}
+          onCancel={() => setRemovePending(null)}
+        />
+      )}
     </section>
   );
 }
