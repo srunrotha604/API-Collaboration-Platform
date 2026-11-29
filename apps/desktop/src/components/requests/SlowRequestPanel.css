@@ -61,7 +61,7 @@
 
 .slow-request-item > span {
   font-size: 12px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   color: #374151;
   word-break: break-all;
 }

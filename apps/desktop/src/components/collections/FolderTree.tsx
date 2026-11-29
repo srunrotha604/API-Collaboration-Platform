@@ -4,6 +4,7 @@ import type { CollectionFolder } from "@apihub/types";
 interface Props {
   folders: CollectionFolder[];
   onSelect: (folder: CollectionFolder) => void;
+  onDelete?: (folder: CollectionFolder) => void;
   selectedFolderId?: string | null;
   level?: number;
 }
@@ -11,6 +12,7 @@ interface Props {
 export function FolderTree({
   folders,
   onSelect,
+  onDelete,
   selectedFolderId,
   level = 0,
 }: Props) {
@@ -65,12 +67,24 @@ export function FolderTree({
                 </span>
                 <span className="ft__folder-name">{folder.name}</span>
               </button>
+
+              {onDelete && (
+                <button
+                  type="button"
+                  className="ft__delete-btn"
+                  title="Delete folder"
+                  onClick={(e) => { e.stopPropagation(); onDelete(folder); }}
+                >
+                  ×
+                </button>
+              )}
             </div>
 
             {hasChildren && isExpanded && (
               <FolderTree
                 folders={folder.children!}
                 onSelect={onSelect}
+                onDelete={onDelete}
                 selectedFolderId={selectedFolderId}
                 level={level + 1}
               />

@@ -1,13 +1,12 @@
 import {
   WorkspaceSidebar,
   WorkspaceSwitcher,
-  type WorkspaceSection,
   type WorkspaceOption,
 } from "@apihub/ui";
+import { useNavigation } from "../../contexts/NavigationContext";
+import { destinationToSection, sectionToDestination } from "../../navigation/navigation.config";
 
 interface SidebarProps {
-  activeSection: WorkspaceSection;
-  onNavigate: (section: WorkspaceSection) => void;
   workspaces: WorkspaceOption[];
   selectedWorkspaceId: string | null;
   workspacesLoading: boolean;
@@ -16,14 +15,15 @@ interface SidebarProps {
 }
 
 export function Sidebar({
-  activeSection,
-  onNavigate,
   workspaces,
   selectedWorkspaceId,
   workspacesLoading,
   onWorkspaceChange,
   onCreateWorkspace,
 }: SidebarProps) {
+  const { currentDestination, navigate } = useNavigation();
+  const activeSection = destinationToSection(currentDestination);
+
   return (
     <>
       <WorkspaceSwitcher
@@ -36,7 +36,7 @@ export function Sidebar({
 
       <WorkspaceSidebar
         activeSection={activeSection}
-        onNavigate={onNavigate}
+        onNavigate={(section) => navigate(sectionToDestination(section))}
       />
     </>
   );

@@ -39,4 +39,16 @@ export class CollectionService {
       data,
     );
   }
+
+  delete(workspaceId: string, collectionId: string) {
+    return this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}`,
+    );
+  }
+
+  deleteFolder(workspaceId: string, collectionId: string, folderId: string) {
+    return this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/folders/${folderId}`,
+    );
+  }
 }

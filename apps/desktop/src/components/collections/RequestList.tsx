@@ -4,11 +4,12 @@ import type { ApiRequestListItem } from "@apihub/types";
 interface Props {
   requests: ApiRequestListItem[];
   onSelect: (request: ApiRequestListItem) => void;
+  onDelete?: (request: ApiRequestListItem) => void;
   selectedRequestId?: string | null;
   loading?: boolean;
 }
 
-export function RequestList({ requests, onSelect, selectedRequestId, loading }: Props) {
+export function RequestList({ requests, onSelect, onDelete, selectedRequestId, loading }: Props) {
   if (loading) {
     return (
       <div className="rl__loading">
@@ -25,18 +26,33 @@ export function RequestList({ requests, onSelect, selectedRequestId, loading }: 
   return (
     <div className="rl">
       {requests.map((request) => (
-        <button
+        <div
           key={request.id}
-          type="button"
           className={`rl__item${selectedRequestId === request.id ? " rl__item--active" : ""}`}
-          onClick={() => onSelect(request)}
         >
-          <span className={`rl__method rl__method--${request.method.toLowerCase()}`}>
-            {request.method}
-          </span>
-          <span className="rl__name">{request.name}</span>
-          <span className="rl__url">{request.url}</span>
-        </button>
+          <button
+            type="button"
+            className="rl__item-body"
+            onClick={() => onSelect(request)}
+          >
+            <span className={`rl__method rl__method--${request.method.toLowerCase()}`}>
+              {request.method}
+            </span>
+            <span className="rl__name">{request.name}</span>
+            <span className="rl__url">{request.url}</span>
+          </button>
+
+          {onDelete && (
+            <button
+              type="button"
+              className="rl__delete-btn"
+              title="Delete request"
+              onClick={(e) => { e.stopPropagation(); onDelete(request); }}
+            >
+              ×
+            </button>
+          )}
+        </div>
       ))}
     </div>
   );

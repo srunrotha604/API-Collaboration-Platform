@@ -38,18 +38,17 @@
 .apihub-layout__content {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 32px;
+  overflow: hidden;
   background: #f1f5f9;
+}
+
+.apihub-layout--sidebar-hidden .apihub-layout__sidebar {
+  display: none;
 }
 
 @media (max-width: 768px) {
   .apihub-layout__sidebar {
     width: 200px;
-  }
-
-  .apihub-layout__content {
-    padding: 20px;
   }
 }
 

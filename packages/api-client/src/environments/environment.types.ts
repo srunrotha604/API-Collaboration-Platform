@@ -81,3 +81,30 @@ export interface BulkDeleteEnvironmentVariablesRequest {
 export interface BulkDeleteEnvironmentVariablesResponse {
   deletedCount: number;
 }
+
+export interface EnvironmentExportVariable {
+  key: string;
+  value?: string | null;
+  isSecret: boolean;
+}
+
+export interface EnvironmentExportResponse {
+  name: string;
+  description?: string | null;
+  exportedAt: string;
+  variables: EnvironmentExportVariable[];
+}
+
+export interface EnvironmentImportRequest {
+  name: string;
+  description?: string | null;
+  variables: EnvironmentExportVariable[];
+  overwriteExisting?: boolean;
+}
+
+export interface EnvironmentImportResponse {
+  environmentId: string;
+  importedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+}

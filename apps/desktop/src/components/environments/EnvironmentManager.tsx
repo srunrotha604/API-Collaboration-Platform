@@ -2,9 +2,17 @@ import "./EnvironmentManager.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { environmentService, environmentVariableService } from "../../lib/api";
 import type { EnvironmentResponse } from "@apihub/api-client";
+import {
+  backendExportToPostmanEnv,
+  postmanEnvToBackendImport,
+  isPostmanEnvironment,
+  downloadJson,
+  readJsonFile,
+} from "../../lib/postman";
 
 interface Props {
   workspaceId: string;
+  focusEnvId?: string;
 }
 
 type VariableRow = {
@@ -17,7 +25,7 @@ type VariableRow = {
   revealed?: boolean;
 };
 
-export function EnvironmentManager({ workspaceId }: Props) {
+export function EnvironmentManager({ workspaceId, focusEnvId }: Props) {
   const [environments, setEnvironments] = useState<EnvironmentResponse[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -35,8 +43,12 @@ export function EnvironmentManager({ workspaceId }: Props) {
 
   const [editingEnvId, setEditingEnvId] = useState<string | null>(null);
   const [editingEnvName, setEditingEnvName] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const createInputRef = useRef<HTMLInputElement>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const loadEnvironments = useCallback(async () => {
     setEnvLoading(true);
@@ -45,8 +57,8 @@ export function EnvironmentManager({ workspaceId }: Props) {
       const result = await environmentService.list(workspaceId);
       setEnvironments(result.environments);
       setActiveId(result.activeEnvironmentId ?? null);
-      if (result.environments.length > 0 && !selectedId) {
-        setSelectedId(result.environments[0].id);
+      if (!selectedId) {
+        setSelectedId(result.activeEnvironmentId ?? result.environments[0]?.id ?? null);
       }
     } catch (err) {
       setEnvError(err instanceof Error ? err.message : "Failed to load environments.");
@@ -58,6 +70,10 @@ export function EnvironmentManager({ workspaceId }: Props) {
   useEffect(() => {
     void loadEnvironments();
   }, [workspaceId]);
+
+  useEffect(() => {
+    if (focusEnvId) setSelectedId(focusEnvId);
+  }, [focusEnvId]);
 
   const loadVariables = useCallback(async (envId: string) => {
     setVarLoading(true);
@@ -110,7 +126,7 @@ export function EnvironmentManager({ workspaceId }: Props) {
   }
 
   async function handleDeleteEnvironment(envId: string) {
-    if (!confirm("Delete this environment and all its variables?")) return;
+    setConfirmDeleteId(null);
     try {
       await environmentService.delete(workspaceId, envId);
       setEnvironments((prev) => prev.filter((e) => e.id !== envId));
@@ -183,6 +199,50 @@ export function EnvironmentManager({ workspaceId }: Props) {
     setVariables((prev) => prev.filter((_, i) => i !== index));
   }
 
+  async function handleExportEnv(env: EnvironmentResponse) {
+    try {
+      const data = await environmentService.exportEnv(workspaceId, env.id, false);
+      const postman = backendExportToPostmanEnv(data);
+      const filename = `${env.name.replace(/[^a-z0-9_-]/gi, "_")}.postman_environment.json`;
+      await downloadJson(postman, filename);
+    } catch (err) {
+      setVarError(err instanceof Error ? err.message : "Export failed.");
+    }
+  }
+
+  async function handleImportEnv(file: File) {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const json = await readJsonFile(file);
+      let name: string;
+      let variables: Array<{ key: string; value?: string | null; isSecret: boolean }>;
+
+      if (isPostmanEnvironment(json)) {
+        const backend = postmanEnvToBackendImport(json);
+        name = backend.name;
+        variables = backend.variables;
+      } else {
+        // Try native format
+        const native = json as { name?: string; variables?: typeof variables };
+        if (!native?.name || !Array.isArray(native.variables)) {
+          throw new Error("Unrecognised format. Use a Postman Environment JSON.");
+        }
+        name = native.name;
+        variables = native.variables;
+      }
+
+      const result = await environmentService.importEnv(workspaceId, { name, variables });
+      await loadEnvironments();
+      setSelectedId(result.environmentId);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import failed.");
+    } finally {
+      setImporting(false);
+      if (importFileRef.current) importFileRef.current.value = "";
+    }
+  }
+
   async function saveVariables() {
     if (!selectedId) return;
     setSaving(true);
@@ -220,15 +280,37 @@ export function EnvironmentManager({ workspaceId }: Props) {
       <div className="em__sidebar">
         <div className="em__sidebar-header">
           <span className="em__sidebar-title">Environments</span>
-          <button
-            type="button"
-            className="em__icon-btn"
-            title="New environment"
-            onClick={() => setShowCreate((v) => !v)}
-          >
-            <PlusIcon />
-          </button>
+          <div className="em__sidebar-header-actions">
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".json"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleImportEnv(f);
+              }}
+            />
+            <button
+              type="button"
+              className="em__icon-btn em__icon-btn--sm"
+              title={importing ? "Importing…" : "Import environment (Postman JSON)"}
+              disabled={importing}
+              onClick={() => importFileRef.current?.click()}
+            >
+              <ImportIcon />
+            </button>
+            <button
+              type="button"
+              className="em__icon-btn"
+              title="New environment"
+              onClick={() => setShowCreate((v) => !v)}
+            >
+              <PlusIcon />
+            </button>
+          </div>
         </div>
+        {importError && <p className="em__import-error">{importError}</p>}
 
         {showCreate && (
           <form className="em__create-form" onSubmit={handleCreateEnvironment}>
@@ -301,32 +383,60 @@ export function EnvironmentManager({ workspaceId }: Props) {
                   </button>
                 )}
 
-                <div className="em__env-actions">
-                  <button
-                    type="button"
-                    className={`em__icon-btn em__icon-btn--sm ${activeId === env.id ? "em__icon-btn--active" : ""}`}
-                    title={activeId === env.id ? "Deactivate" : "Set as active"}
-                    onClick={() => void handleSetActive(env.id)}
-                  >
-                    <CheckIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="em__icon-btn em__icon-btn--sm"
-                    title="Duplicate"
-                    onClick={() => void handleDuplicateEnvironment(env)}
-                  >
-                    <CopyIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="em__icon-btn em__icon-btn--sm em__icon-btn--danger"
-                    title="Delete"
-                    onClick={() => void handleDeleteEnvironment(env.id)}
-                  >
-                    <TrashIcon />
-                  </button>
-                </div>
+                {confirmDeleteId === env.id ? (
+                  <div className="em__env-confirm-delete">
+                    <span className="em__env-confirm-label">Delete?</span>
+                    <button
+                      type="button"
+                      className="em__env-confirm-yes"
+                      onClick={() => void handleDeleteEnvironment(env.id)}
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      className="em__env-confirm-no"
+                      onClick={() => setConfirmDeleteId(null)}
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <div className="em__env-actions">
+                    <button
+                      type="button"
+                      className={`em__icon-btn em__icon-btn--sm ${activeId === env.id ? "em__icon-btn--active" : ""}`}
+                      title={activeId === env.id ? "Deactivate" : "Set as active"}
+                      onClick={() => void handleSetActive(env.id)}
+                    >
+                      <CheckIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="em__icon-btn em__icon-btn--sm"
+                      title="Export (Postman JSON)"
+                      onClick={() => void handleExportEnv(env)}
+                    >
+                      <ExportIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="em__icon-btn em__icon-btn--sm"
+                      title="Duplicate"
+                      onClick={() => void handleDuplicateEnvironment(env)}
+                    >
+                      <CopyIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="em__icon-btn em__icon-btn--sm em__icon-btn--danger"
+                      title="Delete"
+                      onClick={() => setConfirmDeleteId(env.id)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -526,6 +636,26 @@ function EyeOffIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
       <line x1="1" y1="1" x2="23" y2="23"/>
+    </svg>
+  );
+}
+
+function ExportIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+  );
+}
+
+function ImportIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
   );
 }

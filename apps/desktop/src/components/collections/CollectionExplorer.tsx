@@ -5,6 +5,11 @@ import { collectionService, requestService } from "../../lib/api";
 import { FolderTree } from "./FolderTree";
 import { RequestList } from "./RequestList";
 import { RequestEditor } from "../requests/RequestEditor";
+import { ConfirmDialog } from "../common/ConfirmDialog";
+import { CollectionExportDialog, CollectionImportDialog } from "./CollectionIO";
+import { CollectionAnalyticsDashboard } from "./CollectionAnalyticsDashboard";
+import { useNavigation } from "../../contexts/NavigationContext";
+import { useCommandContext } from "../../contexts/CommandContext";
 
 // ── Inline folder/collection creation form ─────────────────────────────────
 
@@ -156,6 +161,13 @@ type RequestContext =
   | { type: "folder"; collectionId: string; folderId: string };
 
 export function CollectionExplorer({ workspaceId }: Props) {
+  const { currentDestination, navigate, goBack } = useNavigation();
+  const {
+    setActiveCollection,
+    pendingCreateCollection,
+    clearPendingCreateCollection,
+  } = useCommandContext();
+
   const [collections, setCollections] = useState<Collection[]>([]);
   const [folders, setFolders] = useState<Record<string, CollectionFolder[]>>({});
   const [loading, setLoading] = useState(true);
@@ -165,9 +177,37 @@ export function CollectionExplorer({ workspaceId }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<CollectionFolder | null>(null);
   const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
   const [requests, setRequests] = useState<ApiRequestListItem[]>([]);
-  const [selectedRequest, setSelectedRequest] = useState<ApiRequestListItem | null>(null);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [creatingRequest, setCreatingRequest] = useState(false);
+  const [deleteCollectionId, setDeleteCollectionId] = useState<string | null>(null);
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<CollectionFolder | null>(null);
+  const [deleteRequestTarget, setDeleteRequestTarget] = useState<ApiRequestListItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+
+  // Derive navigation state from context
+  const selectedRequestId =
+    currentDestination.type === "request-editor" ? currentDestination.requestId : null;
+  const analyticsCollectionId =
+    currentDestination.type === "collection-analytics" ? currentDestination.collectionId : null;
+  const analyticsCollectionName =
+    currentDestination.type === "collection-analytics"
+      ? currentDestination.collectionName
+      : undefined;
+
+  // Open create-collection form when triggered from command palette
+  useEffect(() => {
+    if (pendingCreateCollection) {
+      setCreatingCollection(true);
+      clearPendingCreateCollection();
+    }
+  }, [pendingCreateCollection, clearPendingCreateCollection]);
+
+  // Clear active collection from command context when this component unmounts
+  useEffect(() => {
+    return () => { setActiveCollection(null, null); };
+  }, [setActiveCollection]);
 
   useEffect(() => {
     setCollections([]);
@@ -175,7 +215,6 @@ export function CollectionExplorer({ workspaceId }: Props) {
     setSelectedCollection(null);
     setSelectedFolder(null);
     setRequests([]);
-    setSelectedRequest(null);
     setError(null);
     setCreatingRequest(false);
 
@@ -199,7 +238,6 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
   async function loadRequests(ctx: RequestContext) {
     setLoadingRequests(true);
-    setSelectedRequest(null);
     setRequests([]);
     try {
       const result =
@@ -217,11 +255,19 @@ export function CollectionExplorer({ workspaceId }: Props) {
   async function toggleCollection(collectionId: string) {
     if (folders[collectionId] !== undefined) {
       setFolders((cur) => { const next = { ...cur }; delete next[collectionId]; return next; });
-      if (selectedCollection === collectionId) { setSelectedCollection(null); setRequests([]); }
+      if (selectedCollection === collectionId) {
+        setSelectedCollection(null);
+        setRequests([]);
+        setActiveCollection(null, null);
+      }
       return;
     }
 
     setSelectedCollection(collectionId);
+    setActiveCollection(
+      collectionId,
+      collections.find((c) => c.id === collectionId)?.name ?? null,
+    );
     setSelectedFolder(null);
     setCreatingRequest(false);
 
@@ -240,6 +286,59 @@ export function CollectionExplorer({ workspaceId }: Props) {
     const created = await collectionService.create(workspaceId, { name });
     setCollections((cur) => [...cur, created]);
     setCreatingCollection(false);
+  }
+
+  async function confirmDeleteCollection() {
+    if (!deleteCollectionId) return;
+    setDeleting(true);
+    try {
+      await collectionService.delete(workspaceId, deleteCollectionId);
+      setCollections((cur) => cur.filter((c) => c.id !== deleteCollectionId));
+      setFolders((cur) => { const next = { ...cur }; delete next[deleteCollectionId]; return next; });
+      if (selectedCollection === deleteCollectionId) { setSelectedCollection(null); setRequests([]); }
+      if (selectedFolder?.collectionId === deleteCollectionId) { setSelectedFolder(null); setRequests([]); }
+      setDeleteCollectionId(null);
+    } catch {
+      setError("Failed to delete collection.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function confirmDeleteFolder() {
+    if (!deleteFolderTarget) return;
+    setDeleting(true);
+    try {
+      await collectionService.deleteFolder(workspaceId, deleteFolderTarget.collectionId, deleteFolderTarget.id);
+      setFolders((cur) => {
+        const colId = deleteFolderTarget.collectionId;
+        const removeFolderDeep = (list: CollectionFolder[]): CollectionFolder[] =>
+          list.filter((f) => f.id !== deleteFolderTarget.id)
+              .map((f) => ({ ...f, children: removeFolderDeep(f.children ?? []) }));
+        return { ...cur, [colId]: removeFolderDeep(cur[colId] ?? []) };
+      });
+      if (selectedFolder?.id === deleteFolderTarget.id) { setSelectedFolder(null); setRequests([]); }
+      setDeleteFolderTarget(null);
+    } catch {
+      setError("Failed to delete folder.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function confirmDeleteRequest() {
+    if (!deleteRequestTarget) return;
+    setDeleting(true);
+    try {
+      await requestService.delete(workspaceId, deleteRequestTarget.collectionId, deleteRequestTarget.id);
+      setRequests((cur) => cur.filter((r) => r.id !== deleteRequestTarget.id));
+      if (selectedRequestId === deleteRequestTarget.id) navigate({ type: "collection-explorer" });
+      setDeleteRequestTarget(null);
+    } catch {
+      setError("Failed to delete request.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleCreateFolder(collectionId: string, name: string) {
@@ -273,8 +372,23 @@ export function CollectionExplorer({ workspaceId }: Props) {
     });
 
     setRequests((cur) => [...cur, created]);
-    setSelectedRequest(created);
+    navigate({ type: "request-editor", collectionId: created.collectionId, requestId: created.id });
     setCreatingRequest(false);
+  }
+
+  function openAnalytics(collection: Collection) {
+    if (
+      currentDestination.type === "collection-analytics" &&
+      currentDestination.collectionId === collection.id
+    ) {
+      goBack();
+    } else {
+      navigate({ type: "collection-analytics", collectionId: collection.id, collectionName: collection.name });
+    }
+  }
+
+  function selectRequest(req: ApiRequestListItem) {
+    navigate({ type: "request-editor", collectionId: req.collectionId, requestId: req.id });
   }
 
   // Derive context label for the request panel header
@@ -291,13 +405,32 @@ export function CollectionExplorer({ workspaceId }: Props) {
         <div className="ce">
           <div className="ce__header">
             <h2 className="ce__title">Collections</h2>
-            <button
-              type="button"
-              className="ce__new-btn"
-              onClick={() => { setCreatingCollection(true); setCreatingFolderFor(null); }}
-            >
-              + New
-            </button>
+            <div className="ce__header-actions">
+              <button
+                type="button"
+                className="ce__io-btn"
+                title="Import collection"
+                onClick={() => setShowImport(true)}
+              >
+                ⬆
+              </button>
+              <button
+                type="button"
+                className="ce__io-btn"
+                title="Export collection"
+                onClick={() => setShowExport(true)}
+                disabled={collections.length === 0}
+              >
+                ⬇
+              </button>
+              <button
+                type="button"
+                className="ce__new-btn"
+                onClick={() => { setCreatingCollection(true); setCreatingFolderFor(null); }}
+              >
+                + New
+              </button>
+            </div>
           </div>
 
           <div className="ce__body">
@@ -336,6 +469,9 @@ export function CollectionExplorer({ workspaceId }: Props) {
             {collections.map((collection) => {
               const isOpen = folders[collection.id] !== undefined;
               const isSelected = selectedCollection === collection.id;
+              const analyticsActive =
+                currentDestination.type === "collection-analytics" &&
+                currentDestination.collectionId === collection.id;
 
               return (
                 <div key={collection.id} className="ce__collection">
@@ -365,6 +501,25 @@ export function CollectionExplorer({ workspaceId }: Props) {
                     >
                       +
                     </button>
+                    <button
+                      type="button"
+                      className={[
+                        "ce__analytics-btn",
+                        analyticsActive ? "ce__analytics-btn--active" : "",
+                      ].join(" ").trim()}
+                      title="Collection analytics"
+                      onClick={(e) => { e.stopPropagation(); openAnalytics(collection); }}
+                    >
+                      📊
+                    </button>
+                    <button
+                      type="button"
+                      className="ce__delete-collection-btn"
+                      title="Delete collection"
+                      onClick={(e) => { e.stopPropagation(); setDeleteCollectionId(collection.id); }}
+                    >
+                      ×
+                    </button>
                   </div>
 
                   {isOpen && (
@@ -373,6 +528,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                         folders={folders[collection.id]}
                         selectedFolderId={selectedFolder?.id}
                         onSelect={handleFolderSelect}
+                        onDelete={setDeleteFolderTarget}
                       />
 
                       {creatingFolderFor === collection.id && (
@@ -418,21 +574,47 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
             <RequestList
               requests={requests}
-              selectedRequestId={selectedRequest?.id}
-              onSelect={setSelectedRequest}
+              selectedRequestId={selectedRequestId ?? undefined}
+              onSelect={selectRequest}
+              onDelete={setDeleteRequestTarget}
               loading={loadingRequests}
             />
           </div>
         )}
       </div>
 
-      {/* ── Editor pane ── */}
+      {/* ── Editor / Analytics pane ── */}
       <div className="ce-workspace__main">
-        {selectedRequest ? (
+        {currentDestination.type === "collection-analytics" ? (
+          <div className="ce__analytics-pane">
+            <div className="ce__analytics-pane-header">
+              <button
+                type="button"
+                className="ce__analytics-back-btn"
+                onClick={() => goBack()}
+              >
+                ← Back
+              </button>
+              <span className="ce__analytics-pane-title">
+                {analyticsCollectionName}
+              </span>
+            </div>
+            <div className="ce__analytics-pane-body">
+              <CollectionAnalyticsDashboard
+                workspaceId={workspaceId}
+                collectionId={analyticsCollectionId!}
+                collectionName={analyticsCollectionName}
+              />
+            </div>
+          </div>
+        ) : currentDestination.type === "request-editor" ? (
           <RequestEditor
             workspaceId={workspaceId}
-            collectionId={selectedRequest.collectionId}
-            requestId={selectedRequest.id}
+            collectionId={currentDestination.collectionId}
+            requestId={currentDestination.requestId}
+            onNavigateToEnvironments={(envId?: string) =>
+              navigate({ type: "workspace-environments", focusEnvId: envId })
+            }
           />
         ) : (
           <div className="re">
@@ -444,6 +626,58 @@ export function CollectionExplorer({ workspaceId }: Props) {
           </div>
         )}
       </div>
+
+      {deleteCollectionId && (
+        <ConfirmDialog
+          title="Delete collection"
+          message="This will permanently delete the collection and all its requests. This cannot be undone."
+          confirmLabel="Delete"
+          loading={deleting}
+          onConfirm={() => void confirmDeleteCollection()}
+          onCancel={() => setDeleteCollectionId(null)}
+        />
+      )}
+
+      {deleteFolderTarget && (
+        <ConfirmDialog
+          title="Delete folder"
+          message={`Delete "${deleteFolderTarget.name}" and all its requests? This cannot be undone.`}
+          confirmLabel="Delete"
+          loading={deleting}
+          onConfirm={() => void confirmDeleteFolder()}
+          onCancel={() => setDeleteFolderTarget(null)}
+        />
+      )}
+
+      {deleteRequestTarget && (
+        <ConfirmDialog
+          title="Delete request"
+          message={`Delete "${deleteRequestTarget.name}"? This cannot be undone.`}
+          confirmLabel="Delete"
+          loading={deleting}
+          onConfirm={() => void confirmDeleteRequest()}
+          onCancel={() => setDeleteRequestTarget(null)}
+        />
+      )}
+
+      {showExport && (
+        <CollectionExportDialog
+          workspaceId={workspaceId}
+          collections={collections}
+          onClose={() => setShowExport(false)}
+        />
+      )}
+
+      {showImport && (
+        <CollectionImportDialog
+          workspaceId={workspaceId}
+          onImported={(col) => {
+            setCollections((cur) => [...cur, col]);
+            setShowImport(false);
+          }}
+          onClose={() => setShowImport(false)}
+        />
+      )}
     </div>
   );
 }

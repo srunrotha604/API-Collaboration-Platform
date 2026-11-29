@@ -6,10 +6,12 @@ import { ApiError } from "@apihub/api-client";
 import { requestService, requestExecutionService, environmentService, environmentVariableService } from "../../lib/api";
 import { buildRequestUrl } from "../../lib/request-url";
 import { supportsRequestBody, validateRequestConfiguration } from "../../lib/request-validation";
+import { useRegisterShortcut } from "../../contexts/KeyboardShortcutsContext";
 import { ResponseViewer } from "./ResponseViewer";
 import { KeyValueEditor, type KeyValueItem } from "./KeyValueEditor";
 import { BodyEditor } from "./BodyEditor";
 import { RequestHistoryPanel } from "./RequestHistoryPanel";
+import { HighlightedUrlInput } from "./HighlightedUrlInput";
 
 const METHODS: HttpMethod[] = [
   "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS",
@@ -21,9 +23,10 @@ interface Props {
   workspaceId: string;
   collectionId: string;
   requestId: string;
+  onNavigateToEnvironments?: (envId?: string) => void;
 }
 
-export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
+export function RequestEditor({ workspaceId, collectionId, requestId, onNavigateToEnvironments }: Props) {
   const [request, setRequest] = useState<ApiRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,6 +35,8 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
   const [environments, setEnvironments] = useState<EnvironmentResponse[]>([]);
   const [activeEnvId, setActiveEnvId] = useState<string | null>(null);
   const [envVars, setEnvVars] = useState<Record<string, string>>({});
+  const [envVarKeys, setEnvVarKeys] = useState<Set<string>>(new Set());
+  const [envVarList, setEnvVarList] = useState<EnvironmentVariableResponse[]>([]);
   const [envPickerOpen, setEnvPickerOpen] = useState(false);
   const envPickerRef = useRef<HTMLDivElement>(null);
 
@@ -67,6 +72,37 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
 
   // History
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+
+  // Refs so shortcut handlers always call the latest version of these fns
+  // without needing to re-register on every render.
+  const handleSaveRef = useRef<() => Promise<void>>(async () => {});
+  const handleSendRef = useRef<() => Promise<void>>(async () => {});
+
+  useRegisterShortcut(
+    {
+      id: "request-save",
+      label: "Save Request",
+      description: "Save the current request",
+      keys: ["mod+s"],
+      category: "requests",
+      permitInInput: true,
+      execute: () => void handleSaveRef.current(),
+    },
+    [],
+  );
+
+  useRegisterShortcut(
+    {
+      id: "request-send",
+      label: "Execute Request",
+      description: "Send the current request",
+      keys: ["mod+enter"],
+      category: "requests",
+      permitInInput: true,
+      execute: () => void handleSendRef.current(),
+    },
+    [],
+  );
 
   const originalHeaders = JSON.stringify(
     Object.entries(request?.headers ?? {}).sort()
@@ -125,10 +161,14 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
         if (envId) {
           const vars = await environmentVariableService.list(workspaceId, envId);
           if (!cancelled) {
+            setEnvVarList(vars);
             setEnvVars(buildVarMap(vars));
+            setEnvVarKeys(new Set(vars.map((v) => v.key)));
           }
         } else {
+          setEnvVarList([]);
           setEnvVars({});
+          setEnvVarKeys(new Set());
         }
       } catch {
         // env loading is best-effort; silently ignore
@@ -156,15 +196,40 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
       if (envId === null) {
         await environmentService.clearActive(workspaceId);
         setActiveEnvId(null);
+        setEnvVarList([]);
         setEnvVars({});
+        setEnvVarKeys(new Set());
       } else {
         await environmentService.setActive(workspaceId, { environmentId: envId });
         setActiveEnvId(envId);
         const vars = await environmentVariableService.list(workspaceId, envId);
+        setEnvVarList(vars);
         setEnvVars(buildVarMap(vars));
+        setEnvVarKeys(new Set(vars.map((v) => v.key)));
       }
     } catch {
       // silently ignore env switch errors — execution will surface them
+    }
+  }
+
+  async function handleUpdateVariable(key: string, value: string) {
+    if (!activeEnvId) return;
+    const existing = envVarList.find((v) => v.key === key);
+    if (existing) {
+      const updated = await environmentVariableService.update(
+        workspaceId, activeEnvId, existing.id,
+        { key: existing.key, value, isSecret: existing.isSecret }
+      );
+      setEnvVarList((prev) => prev.map((v) => v.id === updated.id ? updated : v));
+      setEnvVars((prev) => updated.isSecret ? prev : { ...prev, [updated.key]: updated.value ?? "" });
+    } else {
+      const created = await environmentVariableService.create(
+        workspaceId, activeEnvId,
+        { key, value, isSecret: false }
+      );
+      setEnvVarList((prev) => [...prev, created]);
+      setEnvVars((prev) => ({ ...prev, [created.key]: created.value ?? "" }));
+      setEnvVarKeys((prev) => new Set([...prev, created.key]));
     }
   }
 
@@ -325,6 +390,10 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
     }
   }
 
+  // Keep refs current so shortcut handlers always call the latest closures.
+  handleSaveRef.current = handleSave;
+  handleSendRef.current = handleSend;
+
   if (isLoading) {
     return (
       <div className="re">
@@ -373,12 +442,16 @@ export function RequestEditor({ workspaceId, collectionId, requestId }: Props) {
           ))}
         </select>
 
-        <input
-          className="re__url-input"
+        <HighlightedUrlInput
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://api.example.com/endpoint"
+          onChange={setUrl}
           onKeyDown={(e) => { if (e.key === "Enter") void handleSend(); }}
+          envVars={envVars}
+          envVarKeys={envVarKeys}
+          activeEnvId={activeEnvId}
+          placeholder="https://api.example.com/endpoint"
+          onUpdateVariable={(k, v) => handleUpdateVariable(k, v)}
+          onNavigateToEnvironments={onNavigateToEnvironments}
         />
 
         <button

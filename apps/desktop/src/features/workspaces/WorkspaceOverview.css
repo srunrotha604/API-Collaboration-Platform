@@ -122,7 +122,7 @@
 }
 
 .workspace-overview__slug {
-  font-family: "SF Mono", "Fira Code", monospace;
+  font-family: var(--font-mono);
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
   padding: 2px 8px;

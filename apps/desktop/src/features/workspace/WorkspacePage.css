@@ -1,0 +1,12 @@
+.wp-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .wp-scroll {
+    padding: 20px;
+  }
+}

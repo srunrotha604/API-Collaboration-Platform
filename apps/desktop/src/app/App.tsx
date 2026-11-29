@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AppLayout,
   AuthLoading,
-  type WorkspaceSection,
 } from "@apihub/ui";
 import type { AuthPage } from "@apihub/ui";
 
@@ -14,19 +13,43 @@ import { Sidebar } from "../components/layout/Sidebar";
 import { Header } from "../components/layout/Header";
 import { WorkspacePage } from "../features/workspace/WorkspacePage";
 import { WorkspaceProvider } from "../contexts/WorkspaceContext";
+import { NavigationProvider } from "../contexts/NavigationContext";
+import { CommandProvider } from "../contexts/CommandContext";
+import {
+  KeyboardShortcutsProvider,
+  useRegisterShortcut,
+} from "../contexts/KeyboardShortcutsContext";
+import { SettingsProvider } from "../contexts/SettingsContext";
+import { GlobalSearch } from "../components/search/GlobalSearch";
+import { CommandPalette } from "../components/commands/CommandPalette";
 import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
 import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
 import { initializeDeepLinks } from "../lib/deep-link";
 import { workspaceService, workspaceMemberService } from "../lib/api";
+
+// ── App-level shortcut registrations ──────────────────────────────────────
+
+function AppShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
+  useRegisterShortcut(
+    {
+      id: "toggle-sidebar",
+      label: "Toggle Sidebar",
+      description: "Show or hide the sidebar",
+      keys: ["mod+b"],
+      category: "navigation",
+      optional: true,
+      execute: onToggleSidebar,
+    },
+    [onToggleSidebar],
+  );
+  return null;
+}
 
 export default function App() {
   const { user, loading } = useAuth();
 
   const [unauthView, setUnauthView] = useState<"landing" | "auth">("landing");
   const [authInitialPage, setAuthInitialPage] = useState<AuthPage>("login");
-
-  const [activeSection, setActiveSection] =
-    useState<WorkspaceSection>("overview");
 
   const [workspaces, setWorkspaces] = useState<WorkspaceListItem[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] =
@@ -38,6 +61,8 @@ export default function App() {
     useState<WorkspaceMemberListItem[]>([]);
   const [pendingInvitationToken, setPendingInvitationToken] =
     useState<string | null>(null);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const toggleSidebar = useCallback(() => setSidebarHidden((v) => !v), []);
 
   const loadWorkspaces = useCallback(async () => {
     try {
@@ -171,49 +196,65 @@ export default function App() {
   }
 
   return (
-    <WorkspaceProvider
-      workspaces={workspaces}
-      selectedWorkspaceId={selectedWorkspaceId}
-      setSelectedWorkspaceId={setSelectedWorkspaceId}
-      loading={workspacesLoading}
-      error={workspaceError}
-      reloadWorkspaces={async () => { await loadWorkspaces(); }}
-      members={workspaceMembers}
-      currentUserId={user.userId}
-    >
-      <AppLayout
-        sidebar={
-          <Sidebar
-            activeSection={activeSection}
-            onNavigate={setActiveSection}
-            workspaces={workspaces.map((workspace) => ({
-              id: workspace.id,
-              name: workspace.name,
-              slug: workspace.slug,
-            }))}
-            selectedWorkspaceId={selectedWorkspaceId}
-            workspacesLoading={workspacesLoading}
-            onWorkspaceChange={setSelectedWorkspaceId}
-            onCreateWorkspace={() => setShowCreateWorkspace(true)}
-          />
-        }
-        header={<Header />}
+    <SettingsProvider>
+    <KeyboardShortcutsProvider>
+      <WorkspaceProvider
+        workspaces={workspaces}
+        selectedWorkspaceId={selectedWorkspaceId}
+        setSelectedWorkspaceId={setSelectedWorkspaceId}
+        loading={workspacesLoading}
+        error={workspaceError}
+        reloadWorkspaces={async () => { await loadWorkspaces(); }}
+        members={workspaceMembers}
+        currentUserId={user.userId}
       >
-        <WorkspacePage section={activeSection} />
-      </AppLayout>
+        <CommandProvider>
+          <NavigationProvider workspaceId={selectedWorkspaceId}>
+            <AppShortcuts onToggleSidebar={toggleSidebar} />
 
-      {showCreateWorkspace && (
-        <CreateWorkspaceForm
-          modal
-          onCreated={async (workspace) => {
-            setShowCreateWorkspace(false);
-            await loadWorkspaces();
-            setSelectedWorkspaceId(workspace.id);
-          }}
-          onCancel={() => setShowCreateWorkspace(false)}
-        />
-      )}
+            <AppLayout
+              sidebar={
+                <Sidebar
+                  workspaces={workspaces.map((workspace) => ({
+                    id: workspace.id,
+                    name: workspace.name,
+                    slug: workspace.slug,
+                  }))}
+                  selectedWorkspaceId={selectedWorkspaceId}
+                  workspacesLoading={workspacesLoading}
+                  onWorkspaceChange={setSelectedWorkspaceId}
+                  onCreateWorkspace={() => setShowCreateWorkspace(true)}
+                />
+              }
+              header={<Header />}
+              sidebarHidden={sidebarHidden}
+            >
+              <WorkspacePage />
+            </AppLayout>
 
-    </WorkspaceProvider>
+            <GlobalSearch />
+
+            <CommandPalette
+              onShowCreateWorkspace={() => setShowCreateWorkspace(true)}
+              sidebarHidden={sidebarHidden}
+              onToggleSidebar={toggleSidebar}
+            />
+
+            {showCreateWorkspace && (
+              <CreateWorkspaceForm
+                modal
+                onCreated={async (workspace) => {
+                  setShowCreateWorkspace(false);
+                  await loadWorkspaces();
+                  setSelectedWorkspaceId(workspace.id);
+                }}
+                onCancel={() => setShowCreateWorkspace(false)}
+              />
+            )}
+          </NavigationProvider>
+        </CommandProvider>
+      </WorkspaceProvider>
+    </KeyboardShortcutsProvider>
+    </SettingsProvider>
   );
 }

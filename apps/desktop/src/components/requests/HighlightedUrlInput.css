@@ -1,0 +1,368 @@
+/* ── Wrapper ─────────────────────────────────────────────────────────────── */
+.hui {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Mirror (highlighted layer behind the input) ─────────────────────────── */
+.hui__mirror {
+  position: absolute;
+  inset: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  line-height: 1.4;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+  background: #fff;
+  color: transparent;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.hui__plain {
+  color: #111827;
+}
+
+/* ── Variable token states ───────────────────────────────────────────────── */
+.hui__var {
+  border-radius: 3px;
+  padding: 1px 0;
+  font-weight: 600;
+}
+
+.hui__var--resolved {
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.09);
+}
+
+.hui__var--secret {
+  color: #0369a1;
+  background: rgba(3, 105, 161, 0.09);
+}
+
+.hui__var--unresolved {
+  color: #b45309;
+  background: rgba(180, 83, 9, 0.09);
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-underline-offset: 2px;
+}
+
+/* ── Real input (transparent text, sits on top of mirror) ────────────────── */
+.hui__input {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  line-height: 1.4;
+  color: transparent;
+  caret-color: #111827;
+  background: transparent;
+  outline: none;
+  transition: border-color 150ms;
+  box-sizing: border-box;
+}
+
+.hui:focus-within .hui__mirror {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.hui__input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.hui__input::placeholder {
+  color: #9ca3af;
+}
+
+/* ── Hover card ──────────────────────────────────────────────────────────── */
+.hui__card {
+  position: fixed;
+  z-index: 9999;
+  width: 280px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Card header ─────────────────────────────────────────────────────────── */
+.hui__card-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.hui__card-lock {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.hui__card-key {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: #7c3aed;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hui__card-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 20px;
+}
+
+.hui__card-badge--warn {
+  background: rgba(180, 83, 9, 0.1);
+  color: #b45309;
+}
+
+.hui__card-badge--blue {
+  background: rgba(3, 105, 161, 0.1);
+  color: #0369a1;
+}
+
+/* ── Card value input ────────────────────────────────────────────────────── */
+.hui__card-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 4px;
+}
+
+.hui__card-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: #111827;
+  background: #f8fafc;
+  outline: none;
+  transition: border-color 150ms;
+  box-sizing: border-box;
+}
+
+.hui__card-input:focus {
+  border-color: #6366f1;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.12);
+}
+
+.hui__card-input::placeholder {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.hui__card-reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #6b7280;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 100ms, color 100ms;
+}
+
+.hui__card-reveal:hover {
+  background: #f1f5f9;
+  color: #374151;
+}
+
+/* ── Save button ─────────────────────────────────────────────────────────── */
+.hui__card-save {
+  margin: 6px 12px 10px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #6366f1;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, opacity 150ms;
+  text-align: center;
+}
+
+.hui__card-save:hover:not(:disabled) {
+  background: #4f46e5;
+}
+
+.hui__card-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hui__card-error {
+  margin: 0 12px 4px;
+  font-size: 11px;
+  color: #ef4444;
+}
+
+.hui__card-no-env {
+  margin: 8px 12px 10px;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+/* ── Divider + env link ──────────────────────────────────────────────────── */
+.hui__card-divider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 0;
+}
+
+.hui__card-env-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: #6366f1;
+  cursor: pointer;
+  text-align: left;
+  transition: background 100ms;
+}
+
+.hui__card-env-link:hover {
+  background: #f5f3ff;
+  color: #4f46e5;
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+html.dark {
+  & .hui__mirror {
+    background: #1e293b;
+  }
+
+  & .hui__plain {
+    color: #f1f5f9;
+  }
+
+  & .hui__var--resolved {
+    color: #a78bfa;
+    background: rgba(167, 139, 250, 0.1);
+  }
+
+  & .hui__var--secret {
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  & .hui__var--unresolved {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.08);
+  }
+
+  & .hui__input {
+    border-color: #334155;
+    caret-color: #f1f5f9;
+  }
+
+  & .hui__input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+  }
+
+  & .hui:focus-within .hui__mirror {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+  }
+
+  & .hui__input::placeholder {
+    color: #475569;
+  }
+
+  & .hui__card {
+    background: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+
+  & .hui__card-header {
+    border-bottom-color: #334155;
+  }
+
+  & .hui__card-key {
+    color: #a78bfa;
+  }
+
+  & .hui__card-input {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f1f5f9;
+  }
+
+  & .hui__card-input:focus {
+    border-color: #818cf8;
+    background: #0f172a;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+  }
+
+  & .hui__card-input::placeholder {
+    color: #475569;
+  }
+
+  & .hui__card-reveal {
+    background: #0f172a;
+    border-color: #334155;
+    color: #64748b;
+  }
+
+  & .hui__card-reveal:hover {
+    background: #1e293b;
+    color: #94a3b8;
+  }
+
+  & .hui__card-divider {
+    background: #334155;
+  }
+
+  & .hui__card-env-link {
+    color: #818cf8;
+  }
+
+  & .hui__card-env-link:hover {
+    background: rgba(99, 102, 241, 0.1);
+    color: #a78bfa;
+  }
+
+  & .hui__card-no-env {
+    color: #64748b;
+  }
+}

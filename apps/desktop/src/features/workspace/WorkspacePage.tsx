@@ -1,4 +1,4 @@
-import type { WorkspaceSection } from "@apihub/ui";
+import "./WorkspacePage.css";
 import { WorkspaceOverview } from "../workspaces/WorkspaceOverview";
 import { WorkspaceSettings } from "../workspaces/WorkspaceSettings";
 import { WorkspaceMemberManagement } from "../workspaces/WorkspaceMemberManagement";
@@ -6,45 +6,50 @@ import { WorkspaceInvitations } from "../workspaces/WorkspaceInvitations";
 import { CollectionExplorer } from "../../components/collections/CollectionExplorer";
 import { EnvironmentManager } from "../../components/environments/EnvironmentManager";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
+import { useNavigation } from "../../contexts/NavigationContext";
 
-interface WorkspacePageProps {
-  section: WorkspaceSection;
-}
-
-export function WorkspacePage({ section }: WorkspacePageProps) {
+export function WorkspacePage() {
   const { selectedWorkspace } = useWorkspace();
+  const { currentDestination } = useNavigation();
 
-  switch (section) {
-    case "overview":
-      return <WorkspaceOverview />;
+  const dest = currentDestination;
 
-    case "collections":
+  switch (dest.type) {
+    case "workspace-overview":
+      return <div className="wp-scroll"><WorkspaceOverview /></div>;
+
+    case "workspace-members":
+      return <div className="wp-scroll"><WorkspaceMemberManagement /></div>;
+
+    case "workspace-settings":
+      return <div className="wp-scroll"><WorkspaceSettings /></div>;
+
+    case "workspace-history":
+      return <div className="wp-scroll">History coming soon</div>;
+
+    case "workspace-invitations":
+      return <div className="wp-scroll"><WorkspaceInvitations /></div>;
+
+    case "workspace-environments":
+      return selectedWorkspace ? (
+        <EnvironmentManager
+          workspaceId={selectedWorkspace.id}
+          focusEnvId={dest.focusEnvId}
+        />
+      ) : (
+        <div className="wp-scroll">Select a workspace to manage environments.</div>
+      );
+
+    case "collection-explorer":
+    case "collection-analytics":
+    case "request-editor":
       return selectedWorkspace ? (
         <CollectionExplorer workspaceId={selectedWorkspace.id} />
       ) : (
-        <div>Select a workspace to view collections.</div>
+        <div className="wp-scroll">Select a workspace to view collections.</div>
       );
-
-    case "environments":
-      return selectedWorkspace ? (
-        <EnvironmentManager workspaceId={selectedWorkspace.id} />
-      ) : (
-        <div>Select a workspace to manage environments.</div>
-      );
-
-    case "history":
-      return <div>History coming soon</div>;
-
-    case "members":
-      return <WorkspaceMemberManagement />;
-
-    case "invitations":
-      return <WorkspaceInvitations />;
-
-    case "settings":
-      return <WorkspaceSettings />;
 
     default:
-      return <WorkspaceOverview />;
+      return <div className="wp-scroll"><WorkspaceOverview /></div>;
   }
 }

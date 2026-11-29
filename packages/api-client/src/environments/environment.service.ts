@@ -8,6 +8,9 @@ import type {
   CreateEnvironmentRequest,
   CreateEnvironmentVariableRequest,
   DuplicateEnvironmentRequest,
+  EnvironmentExportResponse,
+  EnvironmentImportRequest,
+  EnvironmentImportResponse,
   EnvironmentListResponse,
   EnvironmentResponse,
   EnvironmentVariableResponse,
@@ -76,6 +79,20 @@ export class EnvironmentService {
 
   async clearActive(workspaceId: string): Promise<void> {
     await this.api.delete(`/api/v1/workspaces/${workspaceId}/active-environment`);
+  }
+
+  exportEnv(workspaceId: string, environmentId: string, includeSecretValues = false) {
+    return this.api.post<EnvironmentExportResponse>(
+      `/api/v1/workspaces/${workspaceId}/environments/${environmentId}/export`,
+      { includeSecretValues }
+    );
+  }
+
+  importEnv(workspaceId: string, request: EnvironmentImportRequest) {
+    return this.api.post<EnvironmentImportResponse>(
+      `/api/v1/workspaces/${workspaceId}/environments/import`,
+      request
+    );
   }
 }
 

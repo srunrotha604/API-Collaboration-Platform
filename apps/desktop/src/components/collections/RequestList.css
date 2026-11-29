@@ -8,18 +8,10 @@
 .rl__item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 12px;
-  border: none;
   border-radius: 6px;
-  background: transparent;
-  color: #374151;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
   transition: background 100ms;
   min-width: 0;
+  position: relative;
 }
 
 .rl__item:hover {
@@ -35,6 +27,48 @@
   background: #dbeafe;
 }
 
+.rl__item-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rl__delete-btn {
+  flex-shrink: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 100ms, color 100ms;
+}
+
+.rl__item:hover .rl__delete-btn {
+  display: inline-flex;
+}
+
+.rl__delete-btn:hover {
+  background: #fef2f2;
+  color: #ef4444;
+}
+
 /* HTTP method badge */
 .rl__method {
   flex-shrink: 0;
@@ -47,7 +81,7 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   background: #f3f4f6;
   color: #6b7280;
 }
@@ -75,7 +109,7 @@
   white-space: nowrap;
   font-size: 11px;
   color: #9ca3af;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 /* Empty / loading states */

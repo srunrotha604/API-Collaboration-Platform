@@ -100,7 +100,7 @@
 .cad__error {
   font-size: 13px;
   color: #ef4444;
-  padding: 12px;
+  padding: 10px 12px;
   background: #fef2f2;
   border-radius: 7px;
   margin-bottom: 16px;
@@ -206,7 +206,7 @@
 .cad__dist-label {
   min-width: 60px;
   color: #374151;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
 }
 
@@ -337,11 +337,98 @@
 .cad__method {
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   padding: 2px 6px;
   border-radius: 4px;
   background: #f1f5f9;
   color: #374151;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+.cad__tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+
+.cad__tab {
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: color 150ms, border-color 150ms;
+  white-space: nowrap;
+}
+
+.cad__tab:hover {
+  color: #374151;
+}
+
+.cad__tab--active {
+  color: #6366f1;
+  border-bottom-color: #6366f1;
+  font-weight: 600;
+}
+
+/* ── Skeleton ────────────────────────────────────────────────────────────── */
+@keyframes cad-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.cad__skeleton {
+  background: #e5e7eb;
+  border-radius: 4px;
+  animation: cad-pulse 1.5s ease-in-out infinite;
+}
+
+.cad__skeleton--label {
+  height: 12px;
+  width: 80px;
+}
+
+.cad__skeleton--value {
+  height: 28px;
+  width: 100px;
+  margin-top: 8px;
+}
+
+.cad__skeleton--chart {
+  height: 180px;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.cad__skeleton--row {
+  height: 32px;
+  width: 100%;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+
+/* ── Error state ─────────────────────────────────────────────────────────── */
+.cad__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cad__btn--retry {
+  color: #b91c1c;
+  border-color: #fca5a5;
+  flex-shrink: 0;
+}
+
+.cad__btn--retry:hover:not(:disabled) {
+  background: #fef2f2;
 }
 
 /* ── Dark mode ───────────────────────────────────────────────────────────── */
@@ -431,5 +518,52 @@ html.dark {
   & .cad__method {
     background: #1e293b;
     color: #94a3b8;
+  }
+
+  & .cad__select {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  & .cad__number-input {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  & .cad__filter-label {
+    color: #64748b;
+  }
+
+  & .cad__tabs {
+    border-bottom-color: #334155;
+  }
+
+  & .cad__tab {
+    color: #64748b;
+  }
+
+  & .cad__tab:hover {
+    color: #94a3b8;
+  }
+
+  & .cad__tab--active {
+    color: #818cf8;
+    border-bottom-color: #818cf8;
+  }
+
+  & .cad__skeleton {
+    background: #1e293b;
+  }
+
+  & .cad__btn--retry {
+    color: #f87171;
+    border-color: #7f1d1d;
+    background: #1e293b;
+  }
+
+  & .cad__btn--retry:hover:not(:disabled) {
+    background: #2d1515;
   }
 }

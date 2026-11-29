@@ -49,4 +49,10 @@ export class RequestService {
       body,
     );
   }
+
+  delete(workspaceId: string, collectionId: string, requestId: string) {
+    return this.api.delete<void>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}`,
+    );
+  }
 }

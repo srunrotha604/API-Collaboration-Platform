@@ -50,6 +50,38 @@
   margin: 0;
 }
 
+.ce__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ce__io-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: transparent;
+  color: #6b7280;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 100ms, color 100ms, border-color 100ms;
+}
+
+.ce__io-btn:hover:not(:disabled) {
+  background: #f3f4f6;
+  color: #374151;
+  border-color: #d1d5db;
+}
+
+.ce__io-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .ce__new-btn {
   display: inline-flex;
   align-items: center;
@@ -241,6 +273,33 @@
   color: #2563eb;
 }
 
+.ce__delete-collection-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 100ms, color 100ms;
+  opacity: 0;
+}
+
+.ce__collection:hover .ce__delete-collection-btn {
+  opacity: 1;
+}
+
+.ce__delete-collection-btn:hover {
+  background: #fef2f2;
+  color: #ef4444;
+}
+
 /* ── Folder list ─────────────────────────────────────────────────────────── */
 .ce__folders {
   padding: 2px 0 4px 24px;
@@ -346,7 +405,7 @@
   margin-top: 6px;
   width: 100%;
   box-sizing: border-box;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -364,7 +423,7 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   cursor: pointer;
   outline: none;
   background: #f9fafb;
@@ -538,6 +597,32 @@
   font-weight: 500;
 }
 
+.ft__delete-btn {
+  flex-shrink: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 100ms, color 100ms;
+}
+
+.ft__row:hover .ft__delete-btn {
+  display: inline-flex;
+}
+
+.ft__delete-btn:hover {
+  background: #fef2f2;
+  color: #ef4444;
+}
+
 .ft__folder-icon {
   font-size: 13px;
   flex-shrink: 0;
@@ -548,6 +633,91 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Analytics button (per collection row) ───────────────────────────────── */
+.ce__analytics-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 100ms;
+  opacity: 0;
+}
+
+.ce__collection:hover .ce__analytics-btn {
+  opacity: 1;
+}
+
+.ce__analytics-btn--active {
+  opacity: 1;
+  background: #eff6ff;
+}
+
+.ce__analytics-btn:hover {
+  background: #eff6ff;
+}
+
+/* ── Analytics pane ──────────────────────────────────────────────────────── */
+.ce__analytics-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ce__analytics-pane-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.ce__analytics-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: transparent;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms, border-color 150ms;
+  flex-shrink: 0;
+}
+
+.ce__analytics-back-btn:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.ce__analytics-pane-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ce__analytics-pane-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 html.dark {
@@ -636,6 +806,11 @@ html.dark {
     color: #60a5fa;
   }
 
+  & .ce__delete-collection-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+  }
+
   & .ce__folder-row {
     color: #cbd5e1;
   }
@@ -712,11 +887,44 @@ html.dark {
     color: #e2e8f0;
   }
 
+  & .ft__delete-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+  }
+
   & .ft__label {
     color: #cbd5e1;
   }
 
   & .ft__row--selected .ft__label {
     color: #60a5fa;
+  }
+
+  & .ce__analytics-btn--active {
+    background: rgba(37, 99, 235, 0.2);
+  }
+
+  & .ce__analytics-btn:hover {
+    background: rgba(37, 99, 235, 0.15);
+  }
+
+  & .ce__analytics-pane-header {
+    background: #0f172a;
+    border-bottom-color: #334155;
+  }
+
+  & .ce__analytics-back-btn {
+    color: #94a3b8;
+    border-color: #334155;
+    background: transparent;
+  }
+
+  & .ce__analytics-back-btn:hover {
+    background: #1e293b;
+    border-color: #475569;
+  }
+
+  & .ce__analytics-pane-title {
+    color: #f1f5f9;
   }
 }

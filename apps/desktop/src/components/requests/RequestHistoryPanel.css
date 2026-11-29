@@ -97,7 +97,7 @@
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -117,13 +117,13 @@
   font-size: 12px;
   font-weight: 600;
   color: #374151;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 .rhp__url {
   font-size: 12px;
   color: #6b7280;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -177,7 +177,7 @@
   padding: 10px 12px;
   border-radius: 6px;
   background: #f1f5f9;
-  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: #334155;
   overflow-x: auto;
@@ -329,7 +329,7 @@
 .history-detail-grid code {
   overflow-wrap: anywhere;
   font-size: 11px;
-  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-family: var(--font-mono);
   color: #374151;
 }
 
@@ -362,7 +362,7 @@
   padding: 10px 12px;
   border-radius: 6px;
   background: #f1f5f9;
-  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: #334155;
   overflow-x: auto;
@@ -446,7 +446,7 @@
   border-radius: 5px;
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 .history-status.success {

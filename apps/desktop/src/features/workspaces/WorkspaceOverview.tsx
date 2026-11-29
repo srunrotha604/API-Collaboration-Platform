@@ -1,8 +1,10 @@
 import "./WorkspaceOverview.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useWorkspace } from "../../contexts/WorkspaceContext";
+import { useNavigation } from "../../contexts/NavigationContext";
 import { WorkspaceMembers } from "./WorkspaceMembers";
 import { CreateWorkspaceForm } from "./CreateWorkspaceForm";
+import { collectionService, environmentService, collectionAnalyticsService } from "../../lib/api";
 
 function EmptyState({
   onCreateWorkspace,
@@ -63,8 +65,55 @@ export function WorkspaceOverview() {
     setSelectedWorkspaceId,
     members,
   } = useWorkspace();
+  const { navigate } = useNavigation();
 
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [collectionCount, setCollectionCount] = useState<number | null>(null);
+  const [envCount, setEnvCount] = useState<number | null>(null);
+  const [requestsToday, setRequestsToday] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedWorkspace) return;
+
+    const workspaceId = selectedWorkspace.id;
+    let cancelled = false;
+
+    async function loadStats() {
+      try {
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const from = todayStart.toISOString();
+        const to = new Date().toISOString();
+
+        const [collections, envResult] = await Promise.all([
+          collectionService.list(workspaceId),
+          environmentService.list(workspaceId),
+        ]);
+        if (cancelled) return;
+
+        setCollectionCount(collections.length);
+        setEnvCount(envResult.environments.length);
+
+        const analyticsResults = await Promise.allSettled(
+          collections.map((c) =>
+            collectionAnalyticsService.getExecutionStatistics(workspaceId, c.id, { from, to })
+          )
+        );
+        if (cancelled) return;
+
+        let total = 0;
+        for (const r of analyticsResults) {
+          if (r.status === "fulfilled") total += r.value.totalExecutions;
+        }
+        setRequestsToday(total);
+      } catch {
+        // non-critical — keep "—"
+      }
+    }
+
+    void loadStats();
+    return () => { cancelled = true; };
+  }, [selectedWorkspace?.id]);
 
   if (loading) {
     return (
@@ -137,7 +186,7 @@ export function WorkspaceOverview() {
         />
         <StatCard
           label="Collections"
-          value="—"
+          value={collectionCount !== null ? String(collectionCount) : "—"}
           accent="rgba(16,185,129,0.12)"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -147,7 +196,7 @@ export function WorkspaceOverview() {
         />
         <StatCard
           label="Environments"
-          value="—"
+          value={envCount !== null ? String(envCount) : "—"}
           accent="rgba(245,158,11,0.12)"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -158,7 +207,7 @@ export function WorkspaceOverview() {
         />
         <StatCard
           label="Requests today"
-          value="—"
+          value={requestsToday !== null ? String(requestsToday) : "—"}
           accent="rgba(59,130,246,0.12)"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -171,7 +220,7 @@ export function WorkspaceOverview() {
       <div className="workspace-overview__quick-actions">
         <h2 className="workspace-overview__section-title">Quick actions</h2>
         <div className="workspace-overview__actions-grid">
-          <button className="workspace-action">
+          <button className="workspace-action" onClick={() => navigate({ type: "collection-explorer" })}>
             <div className="workspace-action__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
@@ -184,7 +233,7 @@ export function WorkspaceOverview() {
             </div>
           </button>
 
-          <button className="workspace-action">
+          <button className="workspace-action" onClick={() => navigate({ type: "workspace-invitations" })}>
             <div className="workspace-action__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
@@ -197,7 +246,7 @@ export function WorkspaceOverview() {
             </div>
           </button>
 
-          <button className="workspace-action">
+          <button className="workspace-action" onClick={() => navigate({ type: "workspace-environments" })}>
             <div className="workspace-action__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3"/>
