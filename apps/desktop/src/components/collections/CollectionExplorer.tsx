@@ -9,10 +9,15 @@ import { RequestEditor } from "../requests/RequestEditor";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { CollectionExportDialog, CollectionImportDialog } from "./CollectionIO";
 import { CollectionAnalyticsDashboard } from "./CollectionAnalyticsDashboard";
+import { OfflineBanner } from "../network/OfflineBanner";
+import { SyncStatusBar } from "../sync/SyncStatusBar";
 import { useNavigation } from "../../contexts/NavigationContext";
 import { useCommandContext } from "../../contexts/CommandContext";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
+import { useNetwork } from "../../contexts/NetworkContext";
+import { useAuth } from "../../app/providers/AuthProvider";
+import { cacheManager } from "../../cache/cache-manager";
 
 // ── Inline folder/collection creation form ─────────────────────────────────
 
@@ -191,6 +196,13 @@ export function CollectionExplorer({ workspaceId }: Props) {
   const [showExport, setShowExport] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
+  // Offline / cache
+  const { connectivityMode } = useNetwork();
+  const { user } = useAuth();
+  const userId = user?.userId ?? "";
+  const isOffline = connectivityMode === "offline-readonly";
+  const [cacheTimestamp, setCacheTimestamp] = useState<Date | null>(null);
+
   // Sync infrastructure
   const { subscribe, onReconnected } = useWorkspaceSync();
 
@@ -237,9 +249,37 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
     async function load() {
       setLoading(true);
+
+      if (isOffline) {
+        // Serve from cache
+        try {
+          const [cached, ts] = await Promise.all([
+            cacheManager.getCollections(userId, workspaceId),
+            cacheManager.getWorkspaceCacheTimestamp(userId, workspaceId),
+          ]);
+          if (!cancelled) {
+            setCollections(cached);
+            setCacheTimestamp(ts);
+          }
+        } catch {
+          if (!cancelled) setError("No cached data available.");
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+        return;
+      }
+
       try {
         const result = await collectionService.list(workspaceId);
-        if (!cancelled) setCollections(result);
+        if (!cancelled) {
+          setCollections(result);
+          if (userId) {
+            void cacheManager.saveCollections(userId, workspaceId, result).then(async () => {
+              const ts = await cacheManager.getWorkspaceCacheTimestamp(userId, workspaceId);
+              if (!cancelled) setCacheTimestamp(ts);
+            }).catch(() => {/* non-critical */});
+          }
+        }
       } catch {
         if (!cancelled) setError("Unable to load collections.");
       } finally {
@@ -249,17 +289,35 @@ export function CollectionExplorer({ workspaceId }: Props) {
 
     void load();
     return () => { cancelled = true; };
-  }, [workspaceId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, isOffline]);
 
   async function loadRequests(ctx: RequestContext) {
     setLoadingRequests(true);
     setRequests([]);
+    const folderId = ctx.type === "folder" ? ctx.folderId : null;
+
+    if (isOffline) {
+      try {
+        const cached = await cacheManager.getRequestListItems(userId, workspaceId, ctx.collectionId, folderId);
+        setRequests(cached);
+      } catch {
+        setError("No cached request data available.");
+      } finally {
+        setLoadingRequests(false);
+      }
+      return;
+    }
+
     try {
       const result =
         ctx.type === "collection"
           ? await requestService.listRoot(workspaceId, ctx.collectionId)
           : await requestService.listByFolder(workspaceId, ctx.collectionId, ctx.folderId);
       setRequests(result);
+      if (userId) {
+        void cacheManager.saveRequestListItems(userId, workspaceId, result).catch(() => {/* non-critical */});
+      }
     } catch {
       setError("Unable to load requests.");
     } finally {
@@ -279,10 +337,14 @@ export function CollectionExplorer({ workspaceId }: Props) {
     try {
       const result = await collectionService.list(workspaceId);
       setCollections(result);
+      if (userId) void cacheManager.saveCollections(userId, workspaceId, result).catch(() => {/* non-critical */});
       const openIds = Object.keys(foldersRef.current);
       await Promise.all(openIds.map(async (colId) => {
         const tree = await collectionService.getFolders(workspaceId, colId).catch(() => null);
-        if (tree) setFolders((cur) => cur[colId] !== undefined ? { ...cur, [colId]: tree } : cur);
+        if (tree) {
+          setFolders((cur) => cur[colId] !== undefined ? { ...cur, [colId]: tree } : cur);
+          if (userId) void cacheManager.saveFolders(userId, workspaceId, colId, tree).catch(() => {/* non-critical */});
+        }
       }));
       const folder = selectedFolderRef.current;
       const collection = selectedCollectionRef.current;
@@ -495,8 +557,20 @@ export function CollectionExplorer({ workspaceId }: Props) {
     setSelectedFolder(null);
     setCreatingRequest(false);
 
+    if (isOffline) {
+      const [tree] = await Promise.all([
+        cacheManager.getFolders(userId, workspaceId, collectionId).catch(() => [] as CollectionFolder[]),
+        loadRequests({ type: "collection", collectionId }),
+      ]);
+      setFolders((cur) => ({ ...cur, [collectionId]: tree }));
+      return;
+    }
+
     const [tree] = await Promise.all([
-      collectionService.getFolders(workspaceId, collectionId).catch(() => {
+      collectionService.getFolders(workspaceId, collectionId).then((t) => {
+        if (userId) void cacheManager.saveFolders(userId, workspaceId, collectionId, t).catch(() => {/* non-critical */});
+        return t;
+      }).catch(() => {
         setError("Unable to load folders.");
         return [] as CollectionFolder[];
       }),
@@ -638,6 +712,8 @@ export function CollectionExplorer({ workspaceId }: Props) {
     <div className="ce-workspace">
       {/* ── Sidebar ── */}
       <div className="ce-workspace__sidebar">
+        {isOffline && <OfflineBanner cachedAt={cacheTimestamp} />}
+        {!isOffline && <SyncStatusBar workspaceId={workspaceId} />}
         <div className="ce">
           <div className="ce__header">
             <h2 className="ce__title">Collections</h2>
@@ -645,8 +721,9 @@ export function CollectionExplorer({ workspaceId }: Props) {
               <button
                 type="button"
                 className="ce__io-btn"
-                title="Import collection"
-                onClick={() => setShowImport(true)}
+                title={isOffline ? "Unavailable offline" : "Import collection"}
+                onClick={() => !isOffline && setShowImport(true)}
+                disabled={isOffline}
               >
                 <Upload size={14} />
               </button>
@@ -662,7 +739,9 @@ export function CollectionExplorer({ workspaceId }: Props) {
               <button
                 type="button"
                 className="ce__new-btn"
-                onClick={() => { setCreatingCollection(true); setCreatingFolderFor(null); }}
+                onClick={() => { if (!isOffline) { setCreatingCollection(true); setCreatingFolderFor(null); } }}
+                disabled={isOffline}
+                title={isOffline ? "Unavailable offline" : undefined}
               >
                 + New
               </button>
@@ -735,8 +814,10 @@ export function CollectionExplorer({ workspaceId }: Props) {
                     <button
                       type="button"
                       className="ce__add-folder-btn"
-                      title="New folder"
+                      title={isOffline ? "Unavailable offline" : "New folder"}
+                      disabled={isOffline}
                       onClick={() => {
+                        if (isOffline) return;
                         setFolders((cur) => ({ ...cur, [collection.id]: cur[collection.id] ?? [] }));
                         setCreatingFolderFor(collection.id);
                       }}
@@ -757,9 +838,11 @@ export function CollectionExplorer({ workspaceId }: Props) {
                     <button
                       type="button"
                       className="ce__delete-collection-btn"
-                      title="Delete collection"
+                      title={isOffline ? "Unavailable offline" : "Delete collection"}
+                      disabled={isOffline}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (isOffline) return;
                         if (!confirmBeforeDelete) {
                           void executeDeleteCollection(collection.id);
                         } else {
@@ -777,7 +860,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
                         folders={folders[collection.id]}
                         selectedFolderId={selectedFolder?.id}
                         onSelect={handleFolderSelect}
-                        onDelete={(folder) => {
+                        onDelete={isOffline ? undefined : (folder) => {
                           if (!confirmBeforeDelete) {
                             void executeDeleteFolder(folder);
                           } else {
@@ -813,8 +896,9 @@ export function CollectionExplorer({ workspaceId }: Props) {
               <button
                 type="button"
                 className="ce__add-request-btn"
-                onClick={() => setCreatingRequest(true)}
-                title="New request"
+                onClick={() => { if (!isOffline) setCreatingRequest(true); }}
+                disabled={isOffline}
+                title={isOffline ? "Unavailable offline" : "New request"}
               >
                 + Request
               </button>
@@ -831,7 +915,7 @@ export function CollectionExplorer({ workspaceId }: Props) {
               requests={requests}
               selectedRequestId={selectedRequestId ?? undefined}
               onSelect={selectRequest}
-              onDelete={(req) => {
+              onDelete={isOffline ? undefined : (req) => {
                   if (!confirmBeforeDelete) {
                     void executeDeleteRequest(req);
                   } else {

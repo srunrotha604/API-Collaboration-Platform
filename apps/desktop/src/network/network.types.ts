@@ -4,6 +4,8 @@ export type NetworkStatus =
   | "checking"
   | "server-unavailable";
 
+export type ApplicationConnectivityMode = "online" | "offline-readonly";
+
 /** True when the error is a network-layer failure (not an HTTP error). */
 export function isNetworkError(error: unknown): boolean {
   if (error instanceof DOMException && error.name === "AbortError") return true;

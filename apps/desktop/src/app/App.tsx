@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppLayout,
   AuthLoading,
@@ -18,6 +18,7 @@ import { CommandProvider } from "../contexts/CommandContext";
 import { NotificationProvider } from "../contexts/NotificationContext";
 import { PresenceProvider } from "../contexts/PresenceContext";
 import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
+import { SyncManagerProvider } from "../contexts/SyncManagerContext";
 import { NetworkProvider } from "../contexts/NetworkContext";
 import {
   KeyboardShortcutsProvider,
@@ -30,6 +31,8 @@ import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm"
 import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
 import { initializeDeepLinks } from "../lib/deep-link";
 import { workspaceService, workspaceMemberService } from "../lib/api";
+import { cacheManager } from "../cache/cache-manager";
+import { networkService } from "../network/network.service";
 
 // ── App-level shortcut registrations ──────────────────────────────────────
 
@@ -73,7 +76,17 @@ export default function App() {
       setWorkspacesLoading(true);
       setWorkspaceError(null);
 
-      const result = await workspaceService.list();
+      const isOffline = networkService.getStatus() !== "online" && networkService.getStatus() !== "checking";
+
+      let result;
+      if (isOffline) {
+        result = user ? await cacheManager.getWorkspaces(user.userId).catch(() => []) : [];
+      } else {
+        result = await workspaceService.list();
+        if (user) {
+          void cacheManager.saveWorkspaces(user.userId, result).catch(() => {/* non-critical */});
+        }
+      }
 
       setWorkspaces(result);
 
@@ -95,7 +108,8 @@ export default function App() {
     } finally {
       setWorkspacesLoading(false);
     }
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -121,10 +135,17 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
+  const prevUserIdRef = useRef<string | null>(null);
 
-    void loadWorkspaces();
+  useEffect(() => {
+    if (user) {
+      prevUserIdRef.current = user.userId;
+      void loadWorkspaces();
+    } else if (prevUserIdRef.current) {
+      // User logged out — clear their cached data
+      void cacheManager.clearUserCache(prevUserIdRef.current).catch(() => {/* non-critical */});
+      prevUserIdRef.current = null;
+    }
   }, [user, loadWorkspaces]);
 
   useEffect(() => {
@@ -216,6 +237,7 @@ export default function App() {
       >
         <PresenceProvider>
         <WorkspaceSyncProvider>
+        <SyncManagerProvider>
         <CommandProvider>
           <NavigationProvider workspaceId={selectedWorkspaceId}>
             <AppShortcuts onToggleSidebar={toggleSidebar} />
@@ -261,6 +283,7 @@ export default function App() {
             )}
           </NavigationProvider>
         </CommandProvider>
+        </SyncManagerProvider>
         </WorkspaceSyncProvider>
         </PresenceProvider>
       </WorkspaceProvider>

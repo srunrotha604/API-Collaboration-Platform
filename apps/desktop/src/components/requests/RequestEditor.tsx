@@ -5,10 +5,16 @@ import type { ApiRequest, HttpMethod } from "@apihub/types";
 import type { RequestExecutionResponse, UpdateApiRequestRequest, ApiRequestFormDataItem, EnvironmentResponse, EnvironmentVariableResponse } from "@apihub/api-client";
 import { ApiError } from "@apihub/api-client";
 import { requestService, requestExecutionService, environmentService, environmentVariableService } from "../../lib/api";
+import { conflictResolutionService } from "../../services/sync/conflict-resolution.service";
+import { ConflictResolutionDialog, type LocalRequestSnapshot } from "../sync/ConflictResolutionDialog";
 import { buildRequestUrl } from "../../lib/request-url";
 import { supportsRequestBody, validateRequestConfiguration } from "../../lib/request-validation";
 import { useRegisterShortcut } from "../../contexts/KeyboardShortcutsContext";
 import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
+import { useNetwork } from "../../contexts/NetworkContext";
+import { useAuth } from "../../app/providers/AuthProvider";
+import { cacheManager } from "../../cache/cache-manager";
+import { OfflineBanner } from "../network/OfflineBanner";
 import { ResponseViewer } from "./ResponseViewer";
 import { KeyValueEditor, type KeyValueItem } from "./KeyValueEditor";
 import { BodyEditor } from "./BodyEditor";
@@ -67,6 +73,7 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [hasVersionConflict, setHasVersionConflict] = useState(false);
+  const [isFetchingServerVersion, setIsFetchingServerVersion] = useState(false);
   const [serverRequest, setServerRequest] = useState<ApiRequest | null>(null);
 
   // Unsaved warning
@@ -77,7 +84,17 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
   // Real-time: teammate edited or deleted this request while it's open
   const [hasRealtimeUpdate, setHasRealtimeUpdate] = useState(false);
+  const [isDeletedOnServer, setIsDeletedOnServer] = useState(false);
+  const [contentCopied, setContentCopied] = useState(false);
   const isDirtyRef = useRef(false);
+  // Track the latest applied version to reject out-of-order async responses
+  const currentVersionRef = useRef<number | null>(null);
+
+  // Offline / cache
+  const { connectivityMode } = useNetwork();
+  const { user } = useAuth();
+  const isOffline = connectivityMode === "offline-readonly";
+  const userId = user?.userId ?? "";
 
   // Sync subscription
   const { subscribe, trackSave } = useWorkspaceSync();
@@ -160,25 +177,47 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
   // Keep isDirtyRef current so the sync handler can read it without stale closure
   useEffect(() => { isDirtyRef.current = isDirty; });
 
-  // Clear realtime-update banner when this request changes
-  useEffect(() => { setHasRealtimeUpdate(false); }, [requestId]);
+  // Clear per-request state when navigating to a different request
+  useEffect(() => {
+    setHasRealtimeUpdate(false);
+    setIsDeletedOnServer(false);
+    setContentCopied(false);
+    currentVersionRef.current = null;
+  }, [requestId]);
 
   // Subscribe to real-time events for this specific request
   useEffect(() => {
     return subscribe((event) => {
       if (event.type === "RequestUpdated" && event.payload.requestId === requestId) {
         if (!isDirtyRef.current) {
-          // No local edits — silently reload the latest
+          // No local edits — silently reload the latest, guarding against out-of-order responses
           requestService.getById(workspaceId, collectionId, requestId)
-            .then((latest) => { applyRequest(latest); setHasRealtimeUpdate(false); })
+            .then((latest) => {
+              // Drop this response if a newer version was already applied
+              if (currentVersionRef.current !== null && latest.version <= currentVersionRef.current) return;
+              applyRequest(latest);
+              setHasRealtimeUpdate(false);
+              if (userId) void cacheManager.saveFullRequest(userId, workspaceId, latest).catch(() => {/* non-critical */});
+            })
             .catch(() => { setHasRealtimeUpdate(true); });
         } else {
-          // User has unsaved edits — surface the conflict banner
+          // User has unsaved edits — surface the concurrent-edit banner
           setHasRealtimeUpdate(true);
         }
       }
       if (event.type === "RequestDeleted" && event.payload.requestId === requestId) {
-        setHasRealtimeUpdate(true);
+        setIsDeletedOnServer(true);
+        if (userId) {
+          conflictResolutionService.detectConflict({
+            userId,
+            workspaceId,
+            resourceType: "request",
+            resourceId: requestId,
+            conflictType: "deleted_on_server",
+            localVersion: currentVersionRef.current !== null ? String(currentVersionRef.current) : null,
+            serverVersion: null,
+          });
+        }
       }
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -281,13 +320,39 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
       setSaveError(null);
       setSaveSuccess(false);
       setHasVersionConflict(false);
+      setIsFetchingServerVersion(false);
       setServerRequest(null);
+      setIsDeletedOnServer(false);
+      setContentCopied(false);
       setShowUnsavedWarning(false);
+
+      if (isOffline) {
+        try {
+          const cached = userId
+            ? await cacheManager.getFullRequest(userId, workspaceId, requestId)
+            : null;
+          if (!cancelled) {
+            if (cached) {
+              applyRequest(cached);
+            } else {
+              setLoadError("No cached version of this request is available.");
+            }
+          }
+        } catch {
+          if (!cancelled) setLoadError("Failed to load cached request.");
+        } finally {
+          if (!cancelled) setIsLoading(false);
+        }
+        return;
+      }
 
       try {
         const result = await requestService.getById(workspaceId, collectionId, requestId);
         if (!cancelled) {
           applyRequest(result);
+          if (userId) {
+            void cacheManager.saveFullRequest(userId, workspaceId, result).catch(() => {/* non-critical */});
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -300,9 +365,11 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
     void loadRequest();
     return () => { cancelled = true; };
-  }, [workspaceId, collectionId, requestId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, collectionId, requestId, isOffline]);
 
   function applyRequest(r: ApiRequest) {
+    currentVersionRef.current = r.version;
     setRequest(r);
     setMethod(r.method);  setSavedMethod(r.method);
     setUrl(r.url);        setSavedUrl(r.url);
@@ -401,12 +468,34 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
       applyRequest(updated);
       setSaveSuccess(true);
       setHasRealtimeUpdate(false);
+      if (userId) void cacheManager.saveFullRequest(userId, workspaceId, updated).catch(() => {/* non-critical */});
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setHasVersionConflict(true);
-        setSaveError(
-          "This request was modified by another teammate. Your local changes are preserved."
-        );
+        setSaveError(null);
+        // Auto-fetch the server version so the conflict dialog has full info immediately
+        setIsFetchingServerVersion(true);
+        let fetchedServerVersion: string | null = null;
+        try {
+          const latest = await requestService.getById(workspaceId, collectionId, requestId);
+          setServerRequest(latest);
+          fetchedServerVersion = String(latest.version);
+        } catch {
+          // server version unavailable — show dialog without server details
+        } finally {
+          setIsFetchingServerVersion(false);
+        }
+        if (userId) {
+          conflictResolutionService.detectConflict({
+            userId,
+            workspaceId,
+            resourceType: "request",
+            resourceId: requestId,
+            conflictType: "version_mismatch",
+            localVersion: String(request.version),
+            serverVersion: fetchedServerVersion,
+          });
+        }
       } else {
         setSaveError(
           error instanceof Error ? error.message : "Failed to save request."
@@ -414,17 +503,6 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
       }
     } finally {
       setIsSaving(false);
-    }
-  }
-
-  async function handleLoadLatest() {
-    try {
-      const latest = await requestService.getById(workspaceId, collectionId, requestId);
-      setServerRequest(latest);
-    } catch (error) {
-      setSaveError(
-        error instanceof Error ? error.message : "Failed to load the latest request."
-      );
     }
   }
 
@@ -463,6 +541,8 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
 
   return (
     <div className="re">
+      {isOffline && <OfflineBanner cachedAt={null} />}
+
       {/* Title */}
       <div className="re__title">
         <h2 className="re__title-name">{request.name}</h2>
@@ -496,7 +576,8 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
           type="button"
           className={`re__save-btn${isDirty ? " re__save-btn--dirty" : ""}`}
           onClick={() => void handleSave()}
-          disabled={!isDirty || isSaving || Boolean(configurationError)}
+          disabled={isOffline || !isDirty || isSaving || Boolean(configurationError)}
+          title={isOffline ? "Saving unavailable in offline mode" : undefined}
         >
           {isSaving ? "Saving…" : "Save"}
         </button>
@@ -505,7 +586,8 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
           type="button"
           className="re__send-btn"
           onClick={() => void handleSend()}
-          disabled={sending || isLoading || !request}
+          disabled={isOffline || sending || isLoading || !request}
+          title={isOffline ? "Request execution unavailable in offline mode" : undefined}
         >
           {sending ? "Sending…" : "Send"}
         </button>
@@ -517,8 +599,9 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
         <button
           type="button"
           className={`re__env-pill${activeEnvId ? " re__env-pill--active" : " re__env-pill--none"}`}
-          onClick={() => setEnvPickerOpen((v) => !v)}
-          title="Click to change active environment"
+          onClick={() => { if (!isOffline) setEnvPickerOpen((v) => !v); }}
+          disabled={isOffline}
+          title={isOffline ? "Environment switching unavailable in offline mode" : "Click to change active environment"}
         >
           <span className="re__env-dot" />
           {activeEnvId
@@ -585,7 +668,9 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
       </nav>
 
       {/* Banners */}
-      {hasRealtimeUpdate && (
+
+      {/* Teammate made a concurrent edit while this request is open */}
+      {hasRealtimeUpdate && !isDeletedOnServer && (
         <div className="re__conflict" role="alert">
           <p>A teammate updated this request. Your unsaved edits are preserved.</p>
           <div className="re__conflict-actions">
@@ -610,39 +695,86 @@ export function RequestEditor({ workspaceId, collectionId, requestId, onNavigate
           </div>
         </div>
       )}
+
+      {/* Server-side deletion warning — preserve unsaved content before dismissing */}
+      {isDeletedOnServer && (
+        <div className="re__conflict" role="alert">
+          <p>
+            This request was deleted on the server.
+            {isDirty && " Your unsaved edits are shown below — copy them before dismissing."}
+          </p>
+          {isDirty && (
+            <button
+              type="button"
+              className="re__conflict-btn"
+              onClick={() => {
+                const snapshot: LocalRequestSnapshot = {
+                  method,
+                  url,
+                  headers: Object.fromEntries(
+                    headers.filter((h) => h.enabled && h.key.trim()).map((h) => [h.key.trim(), h.value]),
+                  ),
+                  bodyType,
+                  body: bodyType === "none" ? null : body,
+                  version: request?.version ?? null,
+                };
+                void navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2)).then(() => setContentCopied(true));
+              }}
+            >
+              {contentCopied ? "Copied!" : "Copy my content to clipboard"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="re__conflict-btn re__conflict-btn--secondary"
+            onClick={() => { setIsDeletedOnServer(false); setHasRealtimeUpdate(false); }}
+            disabled={isDirty && !contentCopied}
+            title={isDirty && !contentCopied ? "Copy your content first" : undefined}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Version conflict dialog — replaces old inline banners */}
+      {hasVersionConflict && (
+        <ConflictResolutionDialog
+          resourceName={request?.name ?? "Request"}
+          resourceType="Request"
+          conflictType="version_mismatch"
+          localSnapshot={{
+            method,
+            url,
+            headers: Object.fromEntries(
+              headers.filter((h) => h.enabled && h.key.trim()).map((h) => [h.key.trim(), h.value]),
+            ),
+            bodyType,
+            body: bodyType === "none" ? null : body,
+            version: request?.version ?? null,
+          }}
+          serverRequest={serverRequest}
+          loadingServer={isFetchingServerVersion}
+          onLoadServer={() => {
+            if (serverRequest) {
+              applyRequest(serverRequest);
+              setServerRequest(null);
+              setHasVersionConflict(false);
+              setSaveError(null);
+              if (userId) conflictResolutionService.clearResolvedConflicts(userId);
+            }
+          }}
+          onKeepLocal={() => {
+            setHasVersionConflict(false);
+            if (userId) conflictResolutionService.clearResolvedConflicts(userId);
+          }}
+        />
+      )}
+
       {sendError && (
         <div className="re__error" role="alert"><AlertTriangle size={14} /> {sendError}</div>
       )}
       {saveError && (
         <div className="re__error" role="alert"><AlertTriangle size={14} /> {saveError}</div>
-      )}
-      {hasVersionConflict && (
-        <div className="re__conflict" role="alert">
-          <p>
-            Another teammate saved a newer version of this request.
-            Your current edits have not been discarded.
-          </p>
-          <button type="button" className="re__conflict-btn" onClick={() => void handleLoadLatest()}>
-            Load latest version
-          </button>
-        </div>
-      )}
-      {serverRequest && (
-        <div className="re__conflict" role="alert">
-          <p>Latest server version: {serverRequest.version}</p>
-          <button
-            type="button"
-            className="re__conflict-btn"
-            onClick={() => {
-              applyRequest(serverRequest);
-              setServerRequest(null);
-              setHasVersionConflict(false);
-              setSaveError(null);
-            }}
-          >
-            Discard my edits and use latest
-          </button>
-        </div>
       )}
       {configurationError && (
         <div className="re__error" role="alert"><AlertTriangle size={14} /> {configurationError}</div>

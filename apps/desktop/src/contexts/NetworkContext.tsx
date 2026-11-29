@@ -8,19 +8,29 @@ import {
 } from "react";
 import { networkService } from "../network/network.service";
 import { notificationConnection } from "../notifications/notification-connection";
-import type { NetworkStatus } from "../network/network.types";
+import type { NetworkStatus, ApplicationConnectivityMode } from "../network/network.types";
 
 interface NetworkContextValue {
   networkStatus: NetworkStatus;
+  connectivityMode: ApplicationConnectivityMode;
+}
+
+function deriveMode(status: NetworkStatus, prev: ApplicationConnectivityMode): ApplicationConnectivityMode {
+  if (status === "online") return "online";
+  if (status === "checking") return prev;
+  return "offline-readonly";
 }
 
 const NetworkContext = createContext<NetworkContextValue | null>(null);
 
 export function NetworkProvider({ children }: { children: ReactNode }) {
-  const [networkStatus, setNetworkStatus] = useState<NetworkStatus>(
-    networkService.getStatus(),
+  const initialStatus = networkService.getStatus();
+  const [networkStatus, setNetworkStatus] = useState<NetworkStatus>(initialStatus);
+  const [connectivityMode, setConnectivityMode] = useState<ApplicationConnectivityMode>(
+    deriveMode(initialStatus, "online"),
   );
-  const prevStatusRef = useRef<NetworkStatus>(networkService.getStatus());
+  const prevStatusRef = useRef<NetworkStatus>(initialStatus);
+  const prevModeRef = useRef<ApplicationConnectivityMode>(deriveMode(initialStatus, "online"));
 
   useEffect(() => {
     networkService.initialize();
@@ -29,6 +39,12 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       const wasOffline = prevStatusRef.current !== "online";
       prevStatusRef.current = status;
       setNetworkStatus(status);
+
+      const newMode = deriveMode(status, prevModeRef.current);
+      if (newMode !== prevModeRef.current) {
+        prevModeRef.current = newMode;
+        setConnectivityMode(newMode);
+      }
 
       // Network recovered — restart SignalR if it gave up
       if (status === "online" && wasOffline) {
@@ -46,7 +62,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <NetworkContext.Provider value={{ networkStatus }}>
+    <NetworkContext.Provider value={{ networkStatus, connectivityMode }}>
       {children}
     </NetworkContext.Provider>
   );

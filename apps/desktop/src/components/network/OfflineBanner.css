@@ -1,0 +1,52 @@
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--color-warning-bg, #fff8e1);
+  border-bottom: 1px solid var(--color-warning-border, #ffe082);
+  font-size: 12px;
+  color: var(--color-warning-fg, #5a4000);
+  flex-shrink: 0;
+}
+
+.offline-banner__icon {
+  flex-shrink: 0;
+  color: var(--color-warning-icon, #f59f00);
+}
+
+.offline-banner__text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offline-banner__note {
+  flex-shrink: 0;
+  opacity: 0.75;
+  font-style: italic;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .offline-banner {
+    background: #2a2200;
+    border-bottom-color: #5a4700;
+    color: #ffd54f;
+  }
+
+  :root:not([data-theme="light"]) .offline-banner__icon {
+    color: #ffd54f;
+  }
+}
+
+:root[data-theme="dark"] .offline-banner {
+  background: #2a2200;
+  border-bottom-color: #5a4700;
+  color: #ffd54f;
+}
+
+:root[data-theme="dark"] .offline-banner__icon {
+  color: #ffd54f;
+}
