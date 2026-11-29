@@ -1,9 +1,23 @@
 import { collectionService } from "../../lib/api";
 import { cacheManager } from "../../cache/cache-manager";
 import { runInTransaction } from "../../cache/cache.service";
+import { performanceMonitor } from "../diagnostics/performance-monitor.service";
 import type { SyncMetadata } from "./sync-manager.types";
 
 const RECENT_SYNC_THRESHOLD_MS = 5 * 60 * 1000;
+
+function extractErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string" && err) return err;
+  if (err && typeof err === "object") {
+    const e = err as Record<string, unknown>;
+    if (typeof e.message === "string" && e.message) return e.message;
+    if (typeof e.error === "string" && e.error) return e.error;
+    if (typeof e.detail === "string" && e.detail) return e.detail;
+    if (typeof e.title === "string" && e.title) return e.title;
+  }
+  return "Sync failed";
+}
 const BASE_RETRY_DELAY_MS = 2_000;
 const MAX_RETRY_DELAY_MS = 60_000;
 const MAX_RETRY_ATTEMPTS = 5;
@@ -55,6 +69,7 @@ class SyncManagerService {
 
     const controller = new AbortController();
     const syncStartedAt = Date.now();
+    const stopSyncTimer = performanceMonitor.startSyncTimer(`workspace:${workspaceId.slice(0, 8)}`);
     this.activeSyncs.set(workspaceId, controller);
     this.setMeta(workspaceId, { status: "syncing", lastError: null });
 
@@ -100,13 +115,14 @@ class SyncManagerService {
       this.retryAttempts.delete(workspaceId);
     } catch (err) {
       if (controller.signal.aborted) return;
-      const errorMsg = err instanceof Error ? err.message : "Sync failed";
+      const errorMsg = extractErrorMessage(err);
       this.setMeta(workspaceId, { status: "error", lastError: errorMsg });
       const attempts = this.retryAttempts.get(workspaceId) ?? 0;
       if (attempts < MAX_RETRY_ATTEMPTS) {
         this.scheduleRetry(workspaceId);
       }
     } finally {
+      stopSyncTimer();
       // Only remove this controller if it hasn't been replaced by a newer sync
       if (this.activeSyncs.get(workspaceId) === controller) {
         this.activeSyncs.delete(workspaceId);

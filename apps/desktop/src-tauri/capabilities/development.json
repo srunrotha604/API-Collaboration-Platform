@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "development",
+  "description": "Extra permissions for development builds only. Never include in production releases.",
+  "windows": ["main"],
+  "permissions": [
+    "core:webview:allow-open-devtools"
+  ]
+}

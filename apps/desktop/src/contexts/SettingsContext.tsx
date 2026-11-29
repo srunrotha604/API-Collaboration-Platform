@@ -27,6 +27,7 @@ type SettingsPatch = {
   editor?:     Partial<AppSettings["editor"]>;
   requests?:   Partial<AppSettings["requests"]>;
   general?:    Partial<AppSettings["general"]>;
+  updates?:    Partial<AppSettings["updates"]>;
 };
 
 interface SettingsContextValue {
@@ -63,6 +64,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         general: {
           ...prev.general,
           ...(patch.general ?? {}),
+        },
+        updates: {
+          ...prev.updates,
+          ...(patch.updates ?? {}),
         },
       };
       persistSettings(next);

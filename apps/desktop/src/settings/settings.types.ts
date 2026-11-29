@@ -1,3 +1,5 @@
+export type ReleaseChannel = "stable" | "beta" | "development";
+
 export interface AppSettings {
   appearance: {
     theme: "light" | "dark" | "system";
@@ -17,5 +19,9 @@ export interface AppSettings {
   general: {
     launchAtStartup: boolean;
     confirmBeforeDelete: boolean;
+  };
+  updates: {
+    releaseChannel: ReleaseChannel;
+    autoCheck: boolean;
   };
 }

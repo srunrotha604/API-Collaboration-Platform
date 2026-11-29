@@ -5,6 +5,9 @@ import { EditorSettings } from "../../components/settings/EditorSettings";
 import { RequestSettings } from "../../components/settings/RequestSettings";
 import { GeneralSettings } from "../../components/settings/GeneralSettings";
 import { KeyboardShortcutsSettings } from "../../components/settings/KeyboardShortcutsSettings";
+import { DataRecoverySettings } from "../../components/settings/DataRecoverySettings";
+import { PerformanceDiagnostics } from "../../components/settings/PerformanceDiagnostics";
+import { AboutSettings } from "../../components/settings/AboutSettings";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useNavigation } from "../../contexts/NavigationContext";
@@ -59,6 +62,31 @@ function ShortcutsIcon() {
   );
 }
 
+function DataRecoveryIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+  );
+}
+
+function PerformanceIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </svg>
+  );
+}
+
+function AboutIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+  );
+}
+
 function SearchIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -83,6 +111,9 @@ const SECTION_ICONS: Record<SettingsSection, () => React.ReactElement> = {
   requests: RequestsIcon,
   general: GeneralIcon,
   "keyboard-shortcuts": ShortcutsIcon,
+  "data-recovery": DataRecoveryIcon,
+  performance: PerformanceIcon,
+  about: AboutIcon,
 };
 
 // ── Section content map ────────────────────────────────────────────────────
@@ -94,6 +125,9 @@ function SectionContent({ section }: { section: SettingsSection }) {
     case "requests":          return <RequestSettings />;
     case "general":           return <GeneralSettings />;
     case "keyboard-shortcuts":return <KeyboardShortcutsSettings />;
+    case "data-recovery":     return <DataRecoverySettings />;
+    case "performance":       return <PerformanceDiagnostics />;
+    case "about":             return <AboutSettings />;
   }
 }
 

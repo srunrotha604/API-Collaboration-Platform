@@ -33,6 +33,9 @@ import { initializeDeepLinks } from "../lib/deep-link";
 import { workspaceService, workspaceMemberService } from "../lib/api";
 import { cacheManager } from "../cache/cache-manager";
 import { networkService } from "../network/network.service";
+import { dataIntegrityService } from "../services/storage/data-integrity.service";
+import { migrationManager } from "../services/storage/migration-manager.service";
+import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
 
 // ── App-level shortcut registrations ──────────────────────────────────────
 
@@ -52,7 +55,66 @@ function AppShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   return null;
 }
 
+// ── Startup integrity check ────────────────────────────────────────────────
+// Runs once per launch; detects unclean shutdowns via a localStorage flag and
+// records the result so the Data Recovery settings panel can display it.
+
+function useStartupIntegrityCheck() {
+  useEffect(() => {
+    const wasRunning = localStorage.getItem("apihub_running") === "true";
+    localStorage.setItem("apihub_running", "true");
+
+    const runCheck = () => {
+      void dataIntegrityService
+        .checkDatabaseIntegrity()
+        .then((result) => dataIntegrityService.recordIntegrityCheck(result))
+        .catch(() => { /* non-critical */ });
+    };
+
+    if (wasRunning) {
+      // Possible unclean shutdown — always check immediately.
+      runCheck();
+    } else {
+      // Clean launch — check with a short delay so it doesn't compete with startup I/O.
+      const id = setTimeout(runCheck, 3000);
+      return () => clearTimeout(id);
+    }
+
+    function markCleanStop() {
+      localStorage.setItem("apihub_running", "false");
+    }
+    window.addEventListener("beforeunload", markCleanStop);
+    return () => {
+      markCleanStop();
+      window.removeEventListener("beforeunload", markCleanStop);
+    };
+  // Run once on mount only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+function useStartupTiming() {
+  useEffect(() => {
+    performanceMonitor.markAppReady();
+  // Run once — startup is a one-shot event.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+// Ensures the migration-manager baseline is recorded on first launch and
+// applies any pending JS-side migrations on subsequent launches.
+function useMigrationSetup() {
+  useEffect(() => {
+    void migrationManager.ensureReady().catch(() => { /* non-critical */ });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export default function App() {
+  useStartupIntegrityCheck();
+  useStartupTiming();
+  useMigrationSetup();
+
   const { user, loading } = useAuth();
 
   const [unauthView, setUnauthView] = useState<"landing" | "auth">("landing");

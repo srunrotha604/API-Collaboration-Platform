@@ -3,11 +3,21 @@ import Database from "@tauri-apps/plugin-sql";
 const DB_PATH = "sqlite:apihub_cache.db";
 let _db: Database | null = null;
 
+// Single shared connection for the entire app. WAL mode allows concurrent
+// readers during writes; busy_timeout retries for up to 5 s before giving up
+// instead of immediately returning SQLITE_BUSY.
 async function db(): Promise<Database> {
   if (!_db) {
     _db = await Database.load(DB_PATH);
+    await _db.execute("PRAGMA journal_mode=WAL");
+    await _db.execute("PRAGMA busy_timeout=5000");
   }
   return _db;
+}
+
+/** Shared database accessor for services that must not open their own connection. */
+export async function getSharedDb(): Promise<Database> {
+  return db();
 }
 
 // ── Workspaces ────────────────────────────────────────────────────────────────
@@ -229,6 +239,15 @@ export async function runInTransaction(fn: () => Promise<void>): Promise<void> {
   } catch (err) {
     try { await d.execute("ROLLBACK"); } catch { /* ignore rollback errors */ }
     throw err;
+  }
+}
+
+// ── Database lifecycle ────────────────────────────────────────────────────────
+
+export async function closeDatabase(): Promise<void> {
+  if (_db) {
+    try { await _db.close(); } catch { /* ignore close errors */ }
+    _db = null;
   }
 }
 

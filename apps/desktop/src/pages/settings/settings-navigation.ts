@@ -3,7 +3,10 @@ export type SettingsSection =
   | "editor"
   | "requests"
   | "general"
-  | "keyboard-shortcuts";
+  | "keyboard-shortcuts"
+  | "data-recovery"
+  | "performance"
+  | "about";
 
 export interface SettingsNavItem {
   section: SettingsSection;
@@ -37,6 +40,21 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     label: "Keyboard Shortcuts",
     description: "View and toggle keyboard shortcuts",
   },
+  {
+    section: "data-recovery",
+    label: "Data Recovery",
+    description: "Database integrity checks, backups, and restore",
+  },
+  {
+    section: "performance",
+    label: "Performance",
+    description: "Startup timing, cache usage, and sync durations",
+  },
+  {
+    section: "about",
+    label: "About",
+    description: "Version, platform, schema, and local data",
+  },
 ];
 
 /** Flat list of searchable setting entries. */
@@ -68,6 +86,25 @@ export const SETTINGS_INDEX: SettingEntry[] = [
 
   // Keyboard shortcuts
   { section: "keyboard-shortcuts", name: "Keyboard Shortcuts", keywords: ["keyboard", "shortcut", "keybinding", "hotkey", "ctrl", "cmd"] },
+
+  // Data recovery
+  { section: "data-recovery", name: "Database Integrity Check", keywords: ["database", "integrity", "check", "health", "pragma", "corrupt", "repair"] },
+  { section: "data-recovery", name: "Create Backup", keywords: ["backup", "export", "save", "database", "recovery"] },
+  { section: "data-recovery", name: "Restore Backup", keywords: ["restore", "recovery", "backup", "rollback", "database"] },
+  { section: "data-recovery", name: "Cache Size", keywords: ["cache", "size", "storage", "disk", "database", "vacuum"] },
+
+  // Performance
+  { section: "performance", name: "Startup Time", keywords: ["startup", "launch", "boot", "performance", "speed", "slow", "timing"] },
+  { section: "performance", name: "Cache Usage", keywords: ["cache", "database", "storage", "size", "performance"] },
+  { section: "performance", name: "Sync Duration", keywords: ["sync", "synchronization", "duration", "performance", "speed"] },
+  { section: "performance", name: "Memory Usage", keywords: ["memory", "heap", "ram", "performance", "diagnostics"] },
+  { section: "performance", name: "Screen Load Times", keywords: ["screen", "load", "render", "performance", "slow", "diagnostics"] },
+
+  // About
+  { section: "about", name: "Version", keywords: ["version", "about", "app", "build", "release"] },
+  { section: "about", name: "Platform", keywords: ["platform", "os", "operating system", "macos", "windows", "linux", "architecture", "arm", "intel"] },
+  { section: "about", name: "Schema Version", keywords: ["schema", "database", "migration", "version", "db"] },
+  { section: "about", name: "Delete Local Data", keywords: ["delete", "clear", "purge", "local", "cache", "data", "wipe", "reset"] },
 ];
 
 /** Returns sections that have at least one entry matching the query. */

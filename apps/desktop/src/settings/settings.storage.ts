@@ -1,4 +1,4 @@
-import type { AppSettings } from "./settings.types";
+import type { AppSettings, ReleaseChannel } from "./settings.types";
 import { DEFAULT_SETTINGS } from "./settings.defaults";
 
 const STORAGE_KEY = "apihub:settings";
@@ -65,6 +65,20 @@ function validateGeneral(raw: unknown): AppSettings["general"] {
   };
 }
 
+function validateUpdates(raw: unknown): AppSettings["updates"] {
+  const d = DEFAULT_SETTINGS.updates;
+  if (typeof raw !== "object" || raw === null) return { ...d };
+  const r = raw as Record<string, unknown>;
+  const validChannels: ReleaseChannel[] = ["stable", "beta", "development"];
+  return {
+    releaseChannel: validChannels.includes(r["releaseChannel"] as ReleaseChannel)
+      ? (r["releaseChannel"] as ReleaseChannel)
+      : d.releaseChannel,
+    autoCheck:
+      typeof r["autoCheck"] === "boolean" ? r["autoCheck"] : d.autoCheck,
+  };
+}
+
 function validate(raw: unknown): AppSettings {
   if (typeof raw !== "object" || raw === null) return { ...DEFAULT_SETTINGS };
   const r = raw as Record<string, unknown>;
@@ -73,6 +87,7 @@ function validate(raw: unknown): AppSettings {
     editor: validateEditor(r["editor"]),
     requests: validateRequests(r["requests"]),
     general: validateGeneral(r["general"]),
+    updates: validateUpdates(r["updates"]),
   };
 }
 

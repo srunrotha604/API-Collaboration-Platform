@@ -20,4 +20,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     launchAtStartup: false,
     confirmBeforeDelete: true,
   },
+  updates: {
+    releaseChannel: "stable",
+    autoCheck: true,
+  },
 };
