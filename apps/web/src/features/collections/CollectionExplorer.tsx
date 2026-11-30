@@ -1,14 +1,30 @@
 "use client";
 
-import "./CollectionExplorer.css";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import type { Collection, CollectionFolder, ApiRequestListItem, HttpMethod } from "@apihub/types";
-import { collectionService, requestService } from "@/lib/api";
 import { RequestExecutionPane } from "@/features/requests/RequestExecutionPane";
-import { ConfirmDialog } from "@apihub/ui";
-import { exportCollection, importCollectionFromFile } from "@/lib/collection-io";
+import { collectionService, requestService } from "@/lib/api";
 import type { ImportProgress } from "@/lib/collection-io";
+import { exportCollection, importCollectionFromFile } from "@/lib/collection-io";
+import type { ApiRequestListItem, Collection, CollectionFolder, HttpMethod } from "@apihub/types";
+import { ConfirmDialog } from "@apihub/ui";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CollectionAnalyticsDashboard } from "./CollectionAnalyticsDashboard";
+import { useRealtime } from "@/providers/RealtimeProvider";
+import type {
+  CollectionCreatedPayload,
+  CollectionUpdatedPayload,
+  CollectionDeletedPayload,
+  FolderCreatedPayload,
+  FolderUpdatedPayload,
+  FolderMovedPayload,
+  FolderDeletedPayload,
+  RequestCreatedPayload,
+  RequestUpdatedPayload,
+  RequestDeletedPayload,
+  RequestMovedPayload,
+  RequestReorderedPayload,
+} from "@/lib/signalr/realtime-event-types";
+import "./CollectionExplorer.css";
 
 // ── Tree helpers ──────────────────────────────────────────────────────────────
 
@@ -147,6 +163,9 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   const [newReqUrl, setNewReqUrl] = useState("");
   const [savingReq, setSavingReq] = useState(false);
 
+  // ── Analytics ───────────────────────────────────────────────────────────────
+  const [analyticsCol, setAnalyticsCol] = useState<{ id: string; name: string } | null>(null);
+
   // ── Collection import / export ──────────────────────────────────────────────
   const [ioProgress, setIoProgress] = useState<string | null>(null);
   const [ioError, setIoError] = useState<string | null>(null);
@@ -168,6 +187,358 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   }, [workspaceId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // ── Real-time sync ───────────────────────────────────────────────────────────
+
+  const { connection } = useRealtime();
+
+  // Keep latest mutable values accessible inside the subscription closure
+  // without making them effect dependencies (they change frequently).
+  const expandedRef = useRef<Set<string>>(expanded);
+  expandedRef.current = expanded;
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+
+  // Force-reload collection tree from server (bypasses `loaded` guard).
+  const reloadCollectionContent = useCallback(
+    async (collectionId: string) => {
+      const [folders, rootRequests] = await Promise.all([
+        collectionService
+          .getFolders(workspaceId, collectionId)
+          .catch(() => [] as CollectionFolder[]),
+        requestService
+          .listRoot(workspaceId, collectionId)
+          .catch(() => [] as ApiRequestListItem[]),
+      ]);
+      setData((prev) => ({
+        ...prev,
+        [collectionId]: {
+          folders: folders as CollectionFolder[],
+          rootRequests: rootRequests as ApiRequestListItem[],
+          folderRequests: prev[collectionId]?.folderRequests ?? {},
+          loaded: true,
+        },
+      }));
+    },
+    [workspaceId]
+  );
+
+  useEffect(() => {
+    if (!connection) return;
+
+    // ── Presence / reconnect ────────────────────────────────────────────────
+    connection.onreconnected(() => {
+      void load();
+    });
+
+    // ── Collection events ───────────────────────────────────────────────────
+    function onCollectionCreated(evt: CollectionCreatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setCollections((prev) => {
+        if (prev.some((c) => c.id === evt.collectionId)) return prev;
+        return [
+          ...prev,
+          {
+            id: evt.collectionId,
+            workspaceId: evt.workspaceId,
+            name: evt.name,
+            description: evt.description,
+            createdByUserId: evt.createdByUserId,
+            createdAt: evt.createdAt,
+            updatedAt: evt.createdAt,
+          },
+        ];
+      });
+    }
+
+    function onCollectionUpdated(evt: CollectionUpdatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setCollections((prev) =>
+        prev.map((c) =>
+          c.id === evt.collectionId
+            ? { ...c, name: evt.name, description: evt.description, updatedAt: evt.updatedAt }
+            : c
+        )
+      );
+      setSelected((s) =>
+        s?.collectionId === evt.collectionId
+          ? { ...s, collectionName: evt.name }
+          : s
+      );
+    }
+
+    function onCollectionDeleted(evt: CollectionDeletedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      const colId = evt.collectionId;
+      setCollections((prev) => prev.filter((c) => c.id !== colId));
+      setData((prev) => { const n = { ...prev }; delete n[colId]; return n; });
+      setExpanded((prev) => { const n = new Set(prev); n.delete(colId); return n; });
+      setSelected((s) => {
+        if (s?.collectionId === colId) {
+          router.replace(pathnameRef.current, { scroll: false });
+          return null;
+        }
+        return s;
+      });
+    }
+
+    // ── Folder events ───────────────────────────────────────────────────────
+    function onFolderCreated(evt: FolderCreatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        const newFolder: CollectionFolder = {
+          id: evt.folderId,
+          collectionId: evt.collectionId,
+          parentFolderId: evt.parentFolderId,
+          name: evt.name,
+          description: evt.description,
+          createdByUserId: evt.createdByUserId,
+          createdAt: evt.createdAt,
+          updatedAt: evt.createdAt,
+          children: [],
+        };
+        const updatedFolders = evt.parentFolderId
+          ? insertFolderInTree(d.folders, evt.parentFolderId, newFolder)
+          : [...d.folders, newFolder];
+        return { ...prev, [evt.collectionId]: { ...d, folders: updatedFolders } };
+      });
+    }
+
+    function onFolderUpdated(evt: FolderUpdatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        return {
+          ...prev,
+          [evt.collectionId]: {
+            ...d,
+            folders: updateFolderInTree(d.folders, evt.folderId, { name: evt.name }),
+          },
+        };
+      });
+    }
+
+    function onFolderMoved(evt: FolderMovedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      // Tree structure changed — force reload if the collection is currently visible.
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        return { ...prev, [evt.collectionId]: { ...d, loaded: false } };
+      });
+      if (expandedRef.current.has(evt.collectionId)) {
+        void reloadCollectionContent(evt.collectionId);
+      }
+    }
+
+    function onFolderDeleted(evt: FolderDeletedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      const deletedIds = new Set(evt.deletedFolderIds ?? [evt.folderId]);
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        const prunedFolderReqs: Record<string, ApiRequestListItem[] | undefined> = {};
+        for (const [fid, reqs] of Object.entries(d.folderRequests)) {
+          if (!deletedIds.has(fid)) prunedFolderReqs[fid] = reqs;
+        }
+        return {
+          ...prev,
+          [evt.collectionId]: {
+            ...d,
+            folders: removeFolderFromTree(d.folders, evt.folderId),
+            folderRequests: prunedFolderReqs,
+          },
+        };
+      });
+      setExpandedFolders((prev) => {
+        const n = new Set(prev);
+        for (const id of deletedIds) n.delete(id);
+        return n;
+      });
+      setSelected((s) => {
+        if (s?.request.folderId && deletedIds.has(s.request.folderId)) {
+          router.replace(pathnameRef.current, { scroll: false });
+          return null;
+        }
+        return s;
+      });
+    }
+
+    // ── Request events ──────────────────────────────────────────────────────
+    function onRequestCreated(evt: RequestCreatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      const req: ApiRequestListItem = {
+        id: evt.requestId,
+        collectionId: evt.collectionId,
+        folderId: evt.folderId,
+        name: evt.name,
+        method: evt.method as HttpMethod,
+        url: evt.url,
+        updatedAt: evt.createdAt,
+      };
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        if (!evt.folderId) {
+          if (d.rootRequests.some((r) => r.id === req.id)) return prev;
+          return { ...prev, [evt.collectionId]: { ...d, rootRequests: [...d.rootRequests, req] } };
+        }
+        const existing = d.folderRequests[evt.folderId];
+        if (existing === undefined) return prev;
+        if (existing.some((r) => r.id === req.id)) return prev;
+        return {
+          ...prev,
+          [evt.collectionId]: {
+            ...d,
+            folderRequests: { ...d.folderRequests, [evt.folderId]: [...existing, req] },
+          },
+        };
+      });
+    }
+
+    function onRequestUpdated(evt: RequestUpdatedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      const patch = {
+        name: evt.name,
+        method: evt.method as HttpMethod,
+        url: evt.url,
+        updatedAt: evt.updatedAt,
+      };
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        let updatedRoot = d.rootRequests;
+        let updatedFolderReqs = d.folderRequests;
+        if (!evt.folderId) {
+          updatedRoot = d.rootRequests.map((r) =>
+            r.id === evt.requestId ? { ...r, ...patch } : r
+          );
+        } else if (d.folderRequests[evt.folderId]) {
+          updatedFolderReqs = {
+            ...d.folderRequests,
+            [evt.folderId]: d.folderRequests[evt.folderId]!.map((r) =>
+              r.id === evt.requestId ? { ...r, ...patch } : r
+            ),
+          };
+        }
+        return {
+          ...prev,
+          [evt.collectionId]: { ...d, rootRequests: updatedRoot, folderRequests: updatedFolderReqs },
+        };
+      });
+      setSelected((s) =>
+        s?.request.id === evt.requestId ? { ...s, request: { ...s.request, ...patch } } : s
+      );
+    }
+
+    function onRequestDeleted(evt: RequestDeletedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        const prunedFolderReqs: Record<string, ApiRequestListItem[] | undefined> = {};
+        for (const [fid, reqs] of Object.entries(d.folderRequests)) {
+          prunedFolderReqs[fid] = reqs?.filter((r) => r.id !== evt.requestId);
+        }
+        return {
+          ...prev,
+          [evt.collectionId]: {
+            ...d,
+            rootRequests: d.rootRequests.filter((r) => r.id !== evt.requestId),
+            folderRequests: prunedFolderReqs,
+          },
+        };
+      });
+      setSelected((s) => {
+        if (s?.request.id === evt.requestId) {
+          router.replace(pathnameRef.current, { scroll: false });
+          return null;
+        }
+        return s;
+      });
+    }
+
+    function onRequestMoved(evt: RequestMovedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        return { ...prev, [evt.collectionId]: { ...d, loaded: false } };
+      });
+      if (expandedRef.current.has(evt.collectionId)) {
+        void reloadCollectionContent(evt.collectionId);
+      }
+    }
+
+    function onRequestReordered(evt: RequestReorderedPayload) {
+      if (evt.workspaceId !== workspaceId) return;
+      setData((prev) => {
+        const d = prev[evt.collectionId];
+        if (!d?.loaded) return prev;
+        if (!evt.folderId) {
+          const ordered = evt.orderedRequestIds
+            .map((id) => d.rootRequests.find((r) => r.id === id))
+            .filter(Boolean) as ApiRequestListItem[];
+          const extra = d.rootRequests.filter(
+            (r) => !evt.orderedRequestIds.includes(r.id)
+          );
+          return {
+            ...prev,
+            [evt.collectionId]: { ...d, rootRequests: [...ordered, ...extra] },
+          };
+        }
+        const existing = d.folderRequests[evt.folderId];
+        if (!existing) return prev;
+        const ordered = evt.orderedRequestIds
+          .map((id) => existing.find((r) => r.id === id))
+          .filter(Boolean) as ApiRequestListItem[];
+        const extra = existing.filter(
+          (r) => !evt.orderedRequestIds.includes(r.id)
+        );
+        return {
+          ...prev,
+          [evt.collectionId]: {
+            ...d,
+            folderRequests: {
+              ...d.folderRequests,
+              [evt.folderId]: [...ordered, ...extra],
+            },
+          },
+        };
+      });
+    }
+
+    connection.on("CollectionCreated", onCollectionCreated);
+    connection.on("CollectionUpdated", onCollectionUpdated);
+    connection.on("CollectionDeleted", onCollectionDeleted);
+    connection.on("FolderCreated", onFolderCreated);
+    connection.on("FolderUpdated", onFolderUpdated);
+    connection.on("FolderMoved", onFolderMoved);
+    connection.on("FolderDeleted", onFolderDeleted);
+    connection.on("RequestCreated", onRequestCreated);
+    connection.on("RequestUpdated", onRequestUpdated);
+    connection.on("RequestDeleted", onRequestDeleted);
+    connection.on("RequestMoved", onRequestMoved);
+    connection.on("RequestReordered", onRequestReordered);
+
+    return () => {
+      connection.off("CollectionCreated", onCollectionCreated);
+      connection.off("CollectionUpdated", onCollectionUpdated);
+      connection.off("CollectionDeleted", onCollectionDeleted);
+      connection.off("FolderCreated", onFolderCreated);
+      connection.off("FolderUpdated", onFolderUpdated);
+      connection.off("FolderMoved", onFolderMoved);
+      connection.off("FolderDeleted", onFolderDeleted);
+      connection.off("RequestCreated", onRequestCreated);
+      connection.off("RequestUpdated", onRequestUpdated);
+      connection.off("RequestDeleted", onRequestDeleted);
+      connection.off("RequestMoved", onRequestMoved);
+      connection.off("RequestReordered", onRequestReordered);
+    };
+  }, [connection, workspaceId, router, load, reloadCollectionContent]);
 
   // ── URL restore: once collections are loaded, restore selected request from URL ──
 
@@ -216,6 +587,7 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   // ── Select request and write URL ────────────────────────────────────────────
 
   function selectRequest(req: ApiRequestListItem, collectionId: string, collectionName: string) {
+    setAnalyticsCol(null);
     setSelected({ request: req, collectionId, collectionName });
     router.replace(`${pathname}?cid=${encodeURIComponent(collectionId)}&request=${encodeURIComponent(req.id)}`, { scroll: false });
   }
@@ -819,6 +1191,22 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
                   onClick={() => void handleExportCollection(col)}>
                   <DownloadIcon />
                 </button>
+                <button
+                  type="button"
+                  className={`ce-icon-btn${analyticsCol?.id === col.id ? " ce-icon-btn--active" : ""}`}
+                  title="View analytics"
+                  onClick={() => {
+                    if (analyticsCol?.id === col.id) {
+                      setAnalyticsCol(null);
+                    } else {
+                      setSelected(null);
+                      setAnalyticsCol({ id: col.id, name: col.name });
+                      router.replace(pathname, { scroll: false });
+                    }
+                  }}
+                >
+                  <ChartIcon />
+                </button>
                 <button type="button" className="ce-icon-btn ce-icon-btn--danger" title="Delete collection"
                   onClick={() => setDeleteTarget({ type: "collection", id: col.id, collectionId: col.id, name: col.name })}>
                   <TrashIcon />
@@ -904,33 +1292,49 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
     </div>
   );
 
-  // ── Request pane ────────────────────────────────────────────────────────────
+  // ── Right pane ───────────────────────────────────────────────────────────────
 
-  const pane = selected ? (
-    // key resets execution state when the user switches to a different request
-    <RequestExecutionPane
-      key={selected.request.id}
-      workspaceId={workspaceId}
-      collectionId={selected.collectionId}
-      requestId={selected.request.id}
-      requestName={selected.request.name}
-      method={selected.request.method}
-      url={selected.request.url}
-      collectionName={selected.collectionName}
-    />
-  ) : (
-    <div className="ce-pane ce-pane--empty">
-      <div className="ce-pane__placeholder">
-        <div className="ce-pane__placeholder-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-          </svg>
-        </div>
-        <p>Select a request</p>
-        <span>Choose a request from the collection tree to view its details.</span>
+  let pane: React.ReactNode;
+  if (analyticsCol) {
+    pane = (
+      <div className="ce-pane ce-pane--analytics">
+        <CollectionAnalyticsDashboard
+          key={analyticsCol.id}
+          workspaceId={workspaceId}
+          collectionId={analyticsCol.id}
+          collectionName={analyticsCol.name}
+        />
       </div>
-    </div>
-  );
+    );
+  } else if (selected) {
+    pane = (
+      // key resets execution state when the user switches to a different request
+      <RequestExecutionPane
+        key={selected.request.id}
+        workspaceId={workspaceId}
+        collectionId={selected.collectionId}
+        requestId={selected.request.id}
+        requestName={selected.request.name}
+        method={selected.request.method}
+        url={selected.request.url}
+        collectionName={selected.collectionName}
+      />
+    );
+  } else {
+    pane = (
+      <div className="ce-pane ce-pane--empty">
+        <div className="ce-pane__placeholder">
+          <div className="ce-pane__placeholder-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+          </div>
+          <p>Select a request</p>
+          <span>Choose a request from the collection tree to view its details.</span>
+        </div>
+      </div>
+    );
+  }
 
   // ── Root ───────────────────────────────────────────────────────────────────
 
@@ -1101,6 +1505,16 @@ function DownloadIcon() {
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
       <polyline points="7 10 12 15 17 10"/>
       <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+  );
+}
+
+function ChartIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="20" x2="18" y2="10"/>
+      <line x1="12" y1="20" x2="12" y2="4"/>
+      <line x1="6" y1="20" x2="6" y2="14"/>
     </svg>
   );
 }

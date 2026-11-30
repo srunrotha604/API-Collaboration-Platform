@@ -11,8 +11,8 @@ export class WorkspaceConnectionManager {
     users: unknown[]
   ) => void;
 
-  constructor(accessToken: string) {
-    this.connection = createWorkspaceConnection(accessToken);
+  constructor(accessTokenFactory: () => Promise<string>) {
+    this.connection = createWorkspaceConnection(accessTokenFactory);
 
     this.connection.onreconnected(async () => {
       console.info("SignalR reconnected.");

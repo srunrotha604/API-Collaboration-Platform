@@ -93,6 +93,39 @@
   border-color: #cbd5e1;
 }
 
+/* ── Presence avatars ──────────────────────────────────────────── */
+.apihub-header__presence {
+  display: flex;
+  align-items: center;
+}
+
+.apihub-header__presence-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+  border: 2px solid #fff;
+  margin-left: -6px;
+  cursor: default;
+}
+
+.apihub-header__presence-avatar:first-child {
+  margin-left: 0;
+}
+
+.apihub-header__presence-avatar--more {
+  background: #64748b;
+  font-size: 9px;
+}
+
 html.dark {
   & .apihub-header__title { color: #f1f5f9; }
   & .apihub-header__email { color: #94a3b8; }
@@ -100,4 +133,5 @@ html.dark {
   & .apihub-header__signout:hover { background: #263348; color: #f1f5f9; border-color: #475569; }
   & .apihub-header__theme-toggle { border-color: #334155; color: #94a3b8; }
   & .apihub-header__theme-toggle:hover { background: #263348; color: #f1f5f9; border-color: #475569; }
+  & .apihub-header__presence-avatar { border-color: #1e293b; }
 }

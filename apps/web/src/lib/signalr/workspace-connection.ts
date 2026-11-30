@@ -4,10 +4,12 @@ import {
   LogLevel,
 } from "@microsoft/signalr";
 
-export function createWorkspaceConnection(accessToken: string): HubConnection {
+export function createWorkspaceConnection(
+  accessTokenFactory: () => Promise<string>
+): HubConnection {
   return new HubConnectionBuilder()
     .withUrl(`${process.env.NEXT_PUBLIC_API_URL}/hubs/workspaces`, {
-      accessTokenFactory: () => accessToken,
+      accessTokenFactory,
     })
     .withAutomaticReconnect({
       nextRetryDelayInMilliseconds: (context) => {

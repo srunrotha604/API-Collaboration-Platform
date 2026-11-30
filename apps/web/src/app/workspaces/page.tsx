@@ -10,6 +10,8 @@ import {
 } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
+import { RealtimeProvider } from "@/providers/RealtimeProvider";
+import { NotificationProvider } from "@/providers/NotificationProvider";
 import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
 import { WorkspaceSettings } from "@/features/workspace/WorkspaceSettings";
 import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
@@ -350,7 +352,11 @@ export default function WorkspacesPage() {
 
   return (
     <WorkspaceProvider>
-      <AppShell />
+      <RealtimeProvider>
+        <NotificationProvider>
+          <AppShell />
+        </NotificationProvider>
+      </RealtimeProvider>
     </WorkspaceProvider>
   );
 }

@@ -4,6 +4,9 @@ import "./WebHeader.css";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
+import { useRealtime } from "@/providers/RealtimeProvider";
+import { ConnectionStatusDot } from "@/components/sync/ConnectionStatusBar";
+import { NotificationBell } from "@/features/notifications/NotificationPanel";
 
 function SunIcon() {
   return (
@@ -29,6 +32,7 @@ export function WebHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+  const { onlineUsers } = useRealtime();
 
   const initials = user?.email ? user.email.slice(0, 2).toUpperCase() : "?";
 
@@ -37,13 +41,43 @@ export function WebHeader() {
     router.push("/login");
   }
 
+  // Show up to 4 presence avatars, excluding the current user.
+  const others = onlineUsers.filter((u) => u.userId !== user?.userId);
+  const visibleOthers = others.slice(0, 4);
+  const hiddenCount = others.length - visibleOthers.length;
+
   return (
     <div className="apihub-header">
       <div className="apihub-header__left">
         <span className="apihub-header__title">API Development Workspace</span>
+        <ConnectionStatusDot />
       </div>
 
       <div className="apihub-header__right">
+        {visibleOthers.length > 0 && (
+          <div className="apihub-header__presence" aria-label="Online members">
+            {visibleOthers.map((u) => (
+              <div
+                key={u.userId}
+                className="apihub-header__presence-avatar"
+                title={u.displayName || u.email}
+              >
+                {(u.displayName || u.email).slice(0, 2).toUpperCase()}
+              </div>
+            ))}
+            {hiddenCount > 0 && (
+              <div
+                className="apihub-header__presence-avatar apihub-header__presence-avatar--more"
+                title={`${hiddenCount} more online`}
+              >
+                +{hiddenCount}
+              </div>
+            )}
+          </div>
+        )}
+
+        <NotificationBell />
+
         <button
           className="apihub-header__theme-toggle"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}

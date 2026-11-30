@@ -3,7 +3,7 @@ import { AuthService } from "./auth/auth.service";
 import { AuthSession } from "./auth/auth-session";
 import { TokenManager } from "./auth/token-manager";
 import type { TokensUpdatedCallback } from "./auth/token-manager";
-import { WorkspaceService, WorkspaceMemberService, WorkspaceInvitationService } from "./workspaces";
+import { WorkspaceService, WorkspaceMemberService, WorkspaceInvitationService, WorkspaceNotificationService } from "./workspaces";
 import { CollectionService, RequestService, RequestExecutionService, CollectionAnalyticsService } from "./collections";
 import { RequestHistoryService } from "./requests/request-history.service";
 import { EnvironmentService, EnvironmentVariableService } from "./environments";
@@ -45,6 +45,7 @@ export function createApiClient({
   const workspaceService = new WorkspaceService(authenticatedClient);
   const workspaceMemberService = new WorkspaceMemberService(authenticatedClient);
   const workspaceInvitationService = new WorkspaceInvitationService(authenticatedClient);
+  const workspaceNotificationService = new WorkspaceNotificationService(authenticatedClient);
   const collectionService = new CollectionService(authenticatedClient);
   const requestService = new RequestService(authenticatedClient);
   const requestExecutionService = new RequestExecutionService(authenticatedClient);
@@ -62,6 +63,7 @@ export function createApiClient({
     workspaceService,
     workspaceMemberService,
     workspaceInvitationService,
+    workspaceNotificationService,
     collectionService,
     requestService,
     requestExecutionService,

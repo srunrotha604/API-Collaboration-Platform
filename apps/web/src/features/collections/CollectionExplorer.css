@@ -282,6 +282,15 @@
   color: #ef4444;
 }
 
+.ce-icon-btn--active {
+  background: var(--accent-subtle, rgba(99, 102, 241, 0.12));
+  color: var(--accent, #6366f1);
+}
+
+.ce-pane--analytics {
+  overflow-y: auto;
+}
+
 /* ── Collection IO (import/export) ───────────────────────────────────────── */
 
 .ce-tree__header-actions {

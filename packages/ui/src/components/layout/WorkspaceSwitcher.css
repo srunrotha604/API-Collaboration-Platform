@@ -8,7 +8,8 @@
 }
 
 .apihub-workspace-switcher__label {
-  color: #475569;
+  /* Sidebar is always dark — use a readable light color */
+  color: #64748b;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -126,24 +127,7 @@
 }
 
 html.light {
-  & .apihub-workspace-switcher__label {
-    color: #64748b;
-  }
-
-  & .apihub-workspace-switcher__trigger {
-    border-color: #e2e8f0;
-    background: #ffffff;
-    color: #0f172a;
-  }
-
-  & .apihub-workspace-switcher__trigger:hover:not(:disabled) {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-  }
-
-  & .apihub-workspace-switcher__chevron {
-    color: #94a3b8;
-  }
+  /* Trigger stays dark-mode styled — the sidebar is always dark regardless of app theme */
 
   & .apihub-workspace-switcher__dropdown {
     background: #ffffff;

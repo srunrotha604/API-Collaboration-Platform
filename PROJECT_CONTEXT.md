@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-11-29
+> Last updated: 2026-11-29 (Step 332)
 
 ---
 
@@ -159,6 +159,8 @@ Instantiated via `createApiClient({ baseUrl, onTokensUpdated, onUnauthorized })`
 |---|---|---|
 | `AuthProvider` | `providers/AuthProvider.tsx` | `useAuth()` → `{ user, loading, login, logout }` — restores session from `localStorage` refresh token on page load |
 | `WorkspaceProvider` | `providers/WorkspaceProvider.tsx` | `useWorkspace()` → workspaces list, selectedWorkspace, members, roles, reload helpers — persists selected workspace ID in `localStorage` |
+| `RealtimeProvider` | `providers/RealtimeProvider.tsx` | `useRealtime()` → `{ connectionStatus, onlineUsers, connection }` |
+| `NotificationProvider` | `providers/NotificationProvider.tsx` | `useNotifications()` → notifications list, unreadCount, loading, error, markAsRead, markAllAsRead, browser permission helpers, reload |
 | `ThemeProvider` | (from `@apihub/ui`) | `useTheme()` → theme toggle |
 
 ### Web API client (`src/lib/api.ts`)
@@ -166,6 +168,7 @@ Instantiated via `createApiClient({ baseUrl, onTokensUpdated, onUnauthorized })`
 Single exported singleton. All service instances exported from here:
 ```ts
 workspaceService, workspaceMemberService, workspaceInvitationService,
+workspaceNotificationService,
 collectionService, requestService, requestExecutionService,
 requestHistoryService, collectionAnalyticsService,
 environmentService, environmentVariableService
@@ -177,9 +180,27 @@ Unauthorized handler redirects to `/login?session=expired`.
 
 | File | Purpose |
 |---|---|
-| `workspace-connection.ts` | Creates `HubConnection` to `/hubs/workspaces` with exponential backoff reconnect |
-| `workspace-manager.ts` | Manages connection lifecycle per workspace |
-| `workspace-sync.ts` | `joinWorkspace`, `leaveWorkspace`, `WorkspaceUserPresence` type |
+| `workspace-connection.ts` | Creates `HubConnection` to `/hubs/workspaces` with live `accessTokenFactory` and exponential backoff reconnect |
+| `workspace-manager.ts` | `WorkspaceConnectionManager` — connect, join, leave, disconnect, restoreWorkspaces on reconnect |
+| `workspace-sync.ts` | Low-level `joinWorkspace` / `leaveWorkspace` hub invocations |
+| `realtime-event-types.ts` | TypeScript DTOs matching all backend `Modules/Realtime/DTOs/*.cs` events |
+
+### Web Realtime context (`src/providers/RealtimeProvider.tsx`)
+
+`RealtimeProvider` sits inside `WorkspaceProvider` in the workspace page. Provides `useRealtime()` → `{ connectionStatus, onlineUsers, connection }`.
+- Connects on login, disconnects on logout
+- Joins/leaves workspace group when `selectedWorkspaceId` changes
+- Reconnects with fresh access token on network recovery
+- Presence: seeds from `GetOnlineUsers`, updates on `UserJoined` / `UserLeft`
+
+Connection status values: `"disconnected" | "connecting" | "connected" | "reconnecting"`
+
+### Web Sync UI (`src/components/sync/`)
+
+| Component | Purpose |
+|---|---|
+| `ConnectionStatusBar` | Banner shown when not connected (connecting/reconnecting/disconnected) |
+| `ConnectionStatusDot` | Inline dot used in `WebHeader` |
 
 ### Workspace permissions helper (`src/lib/workspace-permissions.ts`)
 
@@ -512,6 +533,10 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 | 326 | Request editor — full editing (params, headers, body, auth) | ⏳ Pending |
 | 327 | Request execution and response viewer — Send button, Body/Headers/Details tabs | ✅ Complete |
 | 328 | Environment management — CRUD, variables, secret masking, active env selection | ✅ Complete |
+| 329 | Request history — list, filter, detail, comparison, delete, export, Postman IO | ✅ Complete |
+| 330 | Collection analytics dashboard — all 8 endpoints, time series, regressions, export | ✅ Complete |
+| 331 | Real-time collaboration — SignalR, presence, 12-event collection sync, connection UX | ✅ Complete |
+| 332 | Notifications — notification center, bell badge, real-time SignalR delivery, browser notifications, preferences | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -536,6 +561,10 @@ docs/
 │   ├── web-collection-management.md   ← Step 325 details
 │   ├── web-request-execution.md       ← Step 327 details
 │   ├── web-environment-management.md  ← Step 328 details
+│   ├── web-request-history.md         ← Step 329 details
+│   ├── web-collection-analytics.md    ← Step 330 details
+│   ├── web-realtime-collaboration.md  ← Step 331 details
+│   ├── web-notifications.md           ← Step 332 details
 │   ├── web-application-audit.md
 │   └── web-architecture-review.md
 └── desktop/
