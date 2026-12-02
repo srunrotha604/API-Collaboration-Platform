@@ -10,6 +10,20 @@ export interface CreateRequestRequest {
   isDeprecated: false;
 }
 
+export interface RequestSearchQuery {
+  search?: string;
+  method?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RequestSearchResult {
+  items: ApiRequestListItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
 export class RequestService {
   constructor(private readonly api: ApiClient) {}
 
@@ -53,6 +67,18 @@ export class RequestService {
   delete(workspaceId: string, collectionId: string, requestId: string) {
     return this.api.delete<void>(
       `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/${requestId}`,
+    );
+  }
+
+  search(workspaceId: string, collectionId: string, query: RequestSearchQuery = {}) {
+    const params = new URLSearchParams();
+    if (query.search) params.set("search", query.search);
+    if (query.method) params.set("method", query.method);
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+    const qs = params.toString();
+    return this.api.get<RequestSearchResult>(
+      `/api/v1/workspaces/${workspaceId}/collections/${collectionId}/requests/search${qs ? `?${qs}` : ""}`,
     );
   }
 }

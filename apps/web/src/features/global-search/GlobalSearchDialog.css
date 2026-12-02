@@ -1,0 +1,313 @@
+/* ── Overlay ─────────────────────────────────────────────────────────────── */
+
+.gs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 80px 24px 24px;
+}
+
+/* ── Dialog shell ────────────────────────────────────────────────────────── */
+
+.gs-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 620px;
+  max-height: calc(100vh - 160px);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+/* ── Input row ───────────────────────────────────────────────────────────── */
+
+.gs-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  flex-shrink: 0;
+}
+
+.gs-input-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted, #94a3b8);
+}
+
+.gs-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text, #0f172a);
+  font-size: 15px;
+  outline: none;
+}
+
+.gs-input::placeholder {
+  color: var(--text-muted, #94a3b8);
+}
+
+.gs-clear-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-hover, #f1f5f9);
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s;
+}
+
+.gs-clear-btn:hover {
+  background: var(--border, #e2e8f0);
+}
+
+/* ── Results area ────────────────────────────────────────────────────────── */
+
+.gs-results {
+  overflow-y: auto;
+  flex: 1;
+  padding: 8px 0;
+}
+
+/* ── Loading ─────────────────────────────────────────────────────────────── */
+
+.gs-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px;
+  color: var(--text-muted, #94a3b8);
+  font-size: 13.5px;
+}
+
+.gs-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border, #e2e8f0);
+  border-top-color: var(--accent, #6366f1);
+  border-radius: 50%;
+  animation: gs-spin 0.6s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes gs-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Empty / no-results ──────────────────────────────────────────────────── */
+
+.gs-empty {
+  padding: 32px;
+  text-align: center;
+}
+
+.gs-empty__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #0f172a);
+  margin: 0 0 6px;
+}
+
+.gs-empty__sub {
+  font-size: 13px;
+  color: var(--text-muted, #94a3b8);
+  margin: 0;
+}
+
+.gs-prompt {
+  padding: 24px 20px;
+  color: var(--text-muted, #94a3b8);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gs-prompt__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Group header ────────────────────────────────────────────────────────── */
+
+.gs-group {
+  margin-bottom: 4px;
+}
+
+.gs-group__label {
+  padding: 6px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted, #94a3b8);
+}
+
+/* ── Result row ──────────────────────────────────────────────────────────── */
+
+.gs-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 16px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.gs-result:hover,
+.gs-result--focused {
+  background: var(--surface-hover, #f1f5f9);
+}
+
+.gs-result--focused {
+  outline: none;
+}
+
+.gs-result__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent, #6366f1) 10%, transparent);
+  color: var(--accent, #6366f1);
+  flex-shrink: 0;
+}
+
+.gs-result__icon--workspace {
+  background: color-mix(in srgb, #8b5cf6 10%, transparent);
+  color: #8b5cf6;
+}
+
+.gs-result__icon--collection {
+  background: color-mix(in srgb, #0ea5e9 10%, transparent);
+  color: #0ea5e9;
+}
+
+.gs-result__icon--request {
+  background: color-mix(in srgb, #10b981 10%, transparent);
+  color: #10b981;
+}
+
+.gs-result__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gs-result__title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-result__title mark {
+  background: color-mix(in srgb, var(--accent, #6366f1) 15%, transparent);
+  color: var(--accent, #6366f1);
+  border-radius: 2px;
+  padding: 0 1px;
+  font-weight: 600;
+}
+
+.gs-result__subtitle {
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-result__context {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ── HTTP method badge ───────────────────────────────────────────────────── */
+
+.gs-method {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: "SF Mono", "Fira Code", monospace;
+  letter-spacing: 0.03em;
+}
+
+.gs-method--GET    { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.gs-method--POST   { background: rgba(99, 102, 241, 0.12);  color: #4f46e5; }
+.gs-method--PUT    { background: rgba(245, 158, 11, 0.12);  color: #d97706; }
+.gs-method--PATCH  { background: rgba(249, 115, 22, 0.12);  color: #ea580c; }
+.gs-method--DELETE { background: rgba(239, 68, 68, 0.12);   color: #dc2626; }
+.gs-method--HEAD   { background: rgba(107, 114, 128, 0.12); color: #6b7280; }
+.gs-method--OPTIONS{ background: rgba(107, 114, 128, 0.12); color: #6b7280; }
+
+/* ── Footer / keyboard hints ─────────────────────────────────────────────── */
+
+.gs-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  flex-shrink: 0;
+}
+
+.gs-footer__hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-muted, #94a3b8);
+}
+
+.gs-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 4px;
+  background: var(--surface-elevated, #f8fafc);
+  font-size: 11px;
+  font-family: "SF Mono", "Fira Code", monospace;
+  color: var(--text-secondary, #64748b);
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+
+html.dark {
+  & .gs-method--GET    { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+  & .gs-method--POST   { background: rgba(99, 102, 241, 0.15);  color: #818cf8; }
+  & .gs-method--PUT    { background: rgba(245, 158, 11, 0.15);  color: #fbbf24; }
+  & .gs-method--PATCH  { background: rgba(249, 115, 22, 0.15);  color: #fb923c; }
+  & .gs-method--DELETE { background: rgba(239, 68, 68, 0.15);   color: #f87171; }
+}

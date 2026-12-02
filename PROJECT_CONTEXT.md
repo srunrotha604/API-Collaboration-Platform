@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-11-29 (Step 332)
+> Last updated: 2026-12-01 (Step 334)
 
 ---
 
@@ -161,6 +161,7 @@ Instantiated via `createApiClient({ baseUrl, onTokensUpdated, onUnauthorized })`
 | `WorkspaceProvider` | `providers/WorkspaceProvider.tsx` | `useWorkspace()` → workspaces list, selectedWorkspace, members, roles, reload helpers — persists selected workspace ID in `localStorage` |
 | `RealtimeProvider` | `providers/RealtimeProvider.tsx` | `useRealtime()` → `{ connectionStatus, onlineUsers, connection }` |
 | `NotificationProvider` | `providers/NotificationProvider.tsx` | `useNotifications()` → notifications list, unreadCount, loading, error, markAsRead, markAllAsRead, browser permission helpers, reload |
+| `WebSettingsProvider` | `providers/WebSettingsProvider.tsx` | `useWebSettings()` → `{ settings, updateSettings, resetSettings }` — persists to `localStorage` at `apihub:settings`; syncs `appearance.theme` to `ThemeProvider` |
 | `ThemeProvider` | (from `@apihub/ui`) | `useTheme()` → theme toggle |
 
 ### Web API client (`src/lib/api.ts`)
@@ -537,6 +538,8 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 | 330 | Collection analytics dashboard — all 8 endpoints, time series, regressions, export | ✅ Complete |
 | 331 | Real-time collaboration — SignalR, presence, 12-event collection sync, connection UX | ✅ Complete |
 | 332 | Notifications — notification center, bell badge, real-time SignalR delivery, browser notifications, preferences | ✅ Complete |
+| 333 | Web application settings — Appearance, Editor, Requests, General, Notifications, Account; modal via header gear icon; localStorage persistence | ✅ Complete |
+| 334 | Global search — Cmd+K dialog, workspace/collection/request results, debounce, AbortController, keyboard navigation | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -565,6 +568,8 @@ docs/
 │   ├── web-collection-analytics.md    ← Step 330 details
 │   ├── web-realtime-collaboration.md  ← Step 331 details
 │   ├── web-notifications.md           ← Step 332 details
+│   ├── web-settings.md               ← Step 333 details
+│   ├── web-global-search.md          ← Step 334 details
 │   ├── web-application-audit.md
 │   └── web-architecture-review.md
 └── desktop/

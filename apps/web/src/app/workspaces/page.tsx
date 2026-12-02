@@ -12,6 +12,8 @@ import { useAuth } from "@/providers/AuthProvider";
 import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
 import { RealtimeProvider } from "@/providers/RealtimeProvider";
 import { NotificationProvider } from "@/providers/NotificationProvider";
+import { WebSettingsProvider } from "@/providers/WebSettingsProvider";
+import { GlobalSearchDialog } from "@/features/global-search/GlobalSearchDialog";
 import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
 import { WorkspaceSettings } from "@/features/workspace/WorkspaceSettings";
 import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
@@ -277,6 +279,19 @@ function AppShell() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>("overview");
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+
+  // Cmd+K / Ctrl+K opens global search
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setShowSearch((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   function handleWorkspaceDeleted() {
     setActiveSection("overview");
@@ -334,6 +349,19 @@ function AppShell() {
           onCancel={() => setShowEdit(false)}
         />
       )}
+
+      {showSearch && (
+        <GlobalSearchDialog
+          onClose={() => setShowSearch(false)}
+          workspaces={workspaces}
+          selectedWorkspaceId={selectedWorkspaceId}
+          onSelectWorkspace={(id) => {
+            setSelectedWorkspaceId(id);
+            setActiveSection("overview");
+          }}
+          onNavigate={(section) => setActiveSection(section)}
+        />
+      )}
     </>
   );
 }
@@ -352,11 +380,13 @@ export default function WorkspacesPage() {
 
   return (
     <WorkspaceProvider>
-      <RealtimeProvider>
-        <NotificationProvider>
-          <AppShell />
-        </NotificationProvider>
-      </RealtimeProvider>
+      <WebSettingsProvider>
+        <RealtimeProvider>
+          <NotificationProvider>
+            <AppShell />
+          </NotificationProvider>
+        </RealtimeProvider>
+      </WebSettingsProvider>
     </WorkspaceProvider>
   );
 }
