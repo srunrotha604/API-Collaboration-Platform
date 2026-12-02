@@ -1,0 +1,207 @@
+/* ── Shared state styles (ErrorState, LoadingState, EmptyState) ──────────── */
+
+/* Container */
+.apihub-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.apihub-state--compact {
+  padding: 24px 16px;
+  gap: 8px;
+}
+
+.apihub-state--full {
+  min-height: 60vh;
+}
+
+/* Icon */
+.apihub-state__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.apihub-state__icon--error {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.apihub-state__icon--empty {
+  background: color-mix(in srgb, var(--accent, #6366f1) 10%, transparent);
+  color: var(--accent, #6366f1);
+  opacity: 0.7;
+}
+
+.apihub-state__icon--loading {
+  background: color-mix(in srgb, var(--accent, #6366f1) 8%, transparent);
+  color: var(--accent, #6366f1);
+}
+
+/* Heading */
+.apihub-state__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #0f172a);
+}
+
+/* Body text */
+.apihub-state__message {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary, #64748b);
+  max-width: 36ch;
+  line-height: 1.6;
+}
+
+/* CTA button */
+.apihub-state__action {
+  margin-top: 4px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent, #6366f1);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.apihub-state__action:hover {
+  opacity: 0.88;
+}
+
+.apihub-state__action--secondary {
+  background: transparent;
+  border: 1px solid var(--border, #e2e8f0);
+  color: var(--text-secondary, #64748b);
+}
+
+.apihub-state__action--secondary:hover {
+  background: var(--surface-hover, #f1f5f9);
+  opacity: 1;
+}
+
+/* ── Loading spinner ─────────────────────────────────────────────────────── */
+
+.apihub-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--border, #e2e8f0);
+  border-top-color: var(--accent, #6366f1);
+  border-radius: 50%;
+  animation: apihub-spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+
+.apihub-spinner--sm {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.apihub-spinner--lg {
+  width: 36px;
+  height: 36px;
+  border-width: 3px;
+}
+
+@keyframes apihub-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Inline error ────────────────────────────────────────────────────────── */
+
+.apihub-inline-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(239, 68, 68, 0.06);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 8px;
+  font-size: 13px;
+  color: #dc2626;
+  line-height: 1.5;
+}
+
+.apihub-inline-error__msg {
+  flex: 1;
+}
+
+.apihub-inline-error__dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: opacity 0.12s;
+}
+
+.apihub-inline-error__dismiss:hover {
+  opacity: 1;
+}
+
+/* ── Skeleton ─────────────────────────────────────────────────────────────── */
+
+.apihub-skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-elevated, #f1f5f9) 25%,
+    var(--surface-hover, #e2e8f0) 50%,
+    var(--surface-elevated, #f1f5f9) 75%
+  );
+  background-size: 200% 100%;
+  animation: apihub-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes apihub-shimmer {
+  0%   { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+
+/* ── Dark mode ───────────────────────────────────────────────────────────── */
+
+html.dark {
+  & .apihub-inline-error {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.25);
+    color: #f87171;
+  }
+
+  & .apihub-inline-error__dismiss {
+    color: #f87171;
+  }
+
+  & .apihub-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--surface-elevated, #1e293b) 25%,
+      var(--surface-hover, #263348) 50%,
+      var(--surface-elevated, #1e293b) 75%
+    );
+    background-size: 200% 100%;
+    animation: apihub-shimmer 1.4s ease-in-out infinite;
+  }
+}

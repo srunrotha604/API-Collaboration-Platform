@@ -4,6 +4,8 @@ import "./HistorySection.css";
 import { useEffect, useState } from "react";
 import { collectionService, requestService } from "@/lib/api";
 import type { Collection, ApiRequestListItem } from "@apihub/types";
+import { InlineError } from "@/components/ui";
+import { extractErrorMessage } from "@/lib/errors";
 import { RequestHistoryPanel } from "./RequestHistoryPanel";
 
 interface Props {
@@ -28,19 +30,23 @@ export function HistorySection({ workspaceId }: Props) {
   const [requestId, setRequestId] = useState<string>("");
   const [loadingCollections, setLoadingCollections] = useState(false);
   const [loadingRequests, setLoadingRequests] = useState(false);
+  const [collectionsError, setCollectionsError] = useState<string | null>(null);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!workspaceId) return;
 
     setLoadingCollections(true);
+    setCollectionsError(null);
     setCollectionId("");
     setRequests([]);
     setRequestId("");
 
     collectionService.list(workspaceId).then((data: Collection[]) => {
       setCollections(data.map((c) => ({ id: c.id, name: c.name })));
-    }).catch(() => {
+    }).catch((err) => {
       setCollections([]);
+      setCollectionsError(extractErrorMessage(err, "Failed to load collections. Please try again."));
     }).finally(() => {
       setLoadingCollections(false);
     });
@@ -54,6 +60,7 @@ export function HistorySection({ workspaceId }: Props) {
     }
 
     setLoadingRequests(true);
+    setRequestsError(null);
     setRequests([]);
     setRequestId("");
 
@@ -65,8 +72,9 @@ export function HistorySection({ workspaceId }: Props) {
           method: r.method,
         }))
       );
-    }).catch(() => {
+    }).catch((err) => {
       setRequests([]);
+      setRequestsError(extractErrorMessage(err, "Failed to load requests. Please try again."));
     }).finally(() => {
       setLoadingRequests(false);
     });
@@ -78,6 +86,10 @@ export function HistorySection({ workspaceId }: Props) {
       <p className="history-section__subtitle">
         Select a collection and request to view its execution history.
       </p>
+
+      {collectionsError && (
+        <InlineError message={collectionsError} onDismiss={() => setCollectionsError(null)} />
+      )}
 
       <div className="history-section__picker">
         <div className="history-section__field">
@@ -103,6 +115,10 @@ export function HistorySection({ workspaceId }: Props) {
             ))}
           </select>
         </div>
+
+        {collectionId && requestsError && (
+          <InlineError message={requestsError} onDismiss={() => setRequestsError(null)} />
+        )}
 
         {collectionId && (
           <div className="history-section__field">

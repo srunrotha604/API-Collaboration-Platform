@@ -1,8 +1,41 @@
 import type { NextConfig } from "next";
 
+// Build the allowed connect-src origins from the configured API base URL.
+// Both HTTP(S) and the matching WebSocket scheme are needed: SignalR opens a
+// WebSocket after the HTTP handshake, so both schemes must appear in connect-src.
+const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5072";
+const wsBase = apiBase.replace(/^http/, "ws");
+
+// Content-Security-Policy
+// ─ script-src 'unsafe-inline': Next.js injects inline scripts for hydration
+//   and the theme-initialization script in layout.tsx uses dangerouslySetInnerHTML.
+//   The long-term fix is nonce-based CSP wired through Next.js middleware; until
+//   then, 'unsafe-inline' is documented as a known gap.
+// ─ frame-ancestors 'none': equivalent to X-Frame-Options: DENY and takes
+//   precedence in browsers that support CSP Level 2.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  `connect-src 'self' ${apiBase} ${wsBase}`,
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@apihub/ui"],
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -12,6 +45,11 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+    ];
   },
 };
 

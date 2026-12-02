@@ -799,3 +799,65 @@
 :root[data-theme="dark"] .ce-inline-edit { background: var(--surface, #0f172a); }
 :root[data-theme="dark"] .ce-inline-form__input { background: var(--surface, #0f172a); }
 :root[data-theme="dark"] .ce-pane__url { background: var(--surface-elevated, #1e293b); }
+
+/* ── ce-pane--request: zero-padding wrapper so rp-root fills full height ─── */
+
+.ce-pane--request {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ── Mobile back button (hidden on desktop) ──────────────────────────────── */
+
+.ce-mobile-back {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background: var(--surface-elevated, #fff);
+  color: var(--accent, #6366f1);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  min-height: 40px;
+  transition: background 0.15s;
+}
+
+.ce-mobile-back:hover {
+  background: var(--surface-hover, #f1f5f9);
+}
+
+/* ── Responsive: stack tree and pane on narrow screens ───────────────────── */
+
+@media (max-width: 768px) {
+  .ce-root {
+    grid-template-columns: 1fr;
+  }
+
+  .ce-mobile-back {
+    display: flex;
+  }
+
+  /* Show tree, hide pane */
+  .ce-root--mobile-tree .ce-pane,
+  .ce-root--mobile-tree .ce-pane--empty,
+  .ce-root--mobile-tree .ce-pane--analytics,
+  .ce-root--mobile-tree .ce-pane--request {
+    display: none;
+  }
+
+  /* Show pane, hide tree */
+  .ce-root--mobile-pane .ce-tree {
+    display: none;
+  }
+
+  /* Collection names should not overflow on narrow screens */
+  .ce-col__name,
+  .ce-req__name,
+  .ce-folder__name {
+    max-width: calc(100vw - 120px);
+  }
+}

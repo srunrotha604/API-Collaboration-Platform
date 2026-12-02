@@ -76,3 +76,20 @@ html.dark {
     color: #64748b;
   }
 }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .history-section {
+    padding: 20px 16px;
+  }
+
+  .history-section__picker {
+    max-width: 100%;
+  }
+
+  .history-section__select {
+    font-size: 14px; /* comfortable touch target */
+    min-height: 44px;
+  }
+}

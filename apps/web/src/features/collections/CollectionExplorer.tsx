@@ -126,6 +126,7 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   const [data, setData] = useState<Record<string, CollectionData>>({});
 
   const [selected, setSelected] = useState<SelectedRequest | null>(null);
+  const [mobileView, setMobileView] = useState<"tree" | "pane">("tree");
 
   // Search/filter
   const [searchQuery, setSearchQuery] = useState("");
@@ -589,6 +590,7 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
   function selectRequest(req: ApiRequestListItem, collectionId: string, collectionName: string) {
     setAnalyticsCol(null);
     setSelected({ request: req, collectionId, collectionName });
+    setMobileView("pane");
     router.replace(`${pathname}?cid=${encodeURIComponent(collectionId)}&request=${encodeURIComponent(req.id)}`, { scroll: false });
   }
 
@@ -1198,9 +1200,11 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
                   onClick={() => {
                     if (analyticsCol?.id === col.id) {
                       setAnalyticsCol(null);
+                      setMobileView("tree");
                     } else {
                       setSelected(null);
                       setAnalyticsCol({ id: col.id, name: col.name });
+                      setMobileView("pane");
                       router.replace(pathname, { scroll: false });
                     }
                   }}
@@ -1294,10 +1298,25 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
 
   // ── Right pane ───────────────────────────────────────────────────────────────
 
+  const mobileBackBtn = (
+    <button
+      type="button"
+      className="ce-mobile-back"
+      onClick={() => setMobileView("tree")}
+      aria-label="Back to collections"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+      Collections
+    </button>
+  );
+
   let pane: React.ReactNode;
   if (analyticsCol) {
     pane = (
       <div className="ce-pane ce-pane--analytics">
+        {mobileBackBtn}
         <CollectionAnalyticsDashboard
           key={analyticsCol.id}
           workspaceId={workspaceId}
@@ -1308,17 +1327,20 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
     );
   } else if (selected) {
     pane = (
-      // key resets execution state when the user switches to a different request
-      <RequestExecutionPane
-        key={selected.request.id}
-        workspaceId={workspaceId}
-        collectionId={selected.collectionId}
-        requestId={selected.request.id}
-        requestName={selected.request.name}
-        method={selected.request.method}
-        url={selected.request.url}
-        collectionName={selected.collectionName}
-      />
+      <div className="ce-pane ce-pane--request">
+        {mobileBackBtn}
+        {/* key resets execution state when the user switches to a different request */}
+        <RequestExecutionPane
+          key={selected.request.id}
+          workspaceId={workspaceId}
+          collectionId={selected.collectionId}
+          requestId={selected.request.id}
+          requestName={selected.request.name}
+          method={selected.request.method}
+          url={selected.request.url}
+          collectionName={selected.collectionName}
+        />
+      </div>
     );
   } else {
     pane = (
@@ -1338,8 +1360,10 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
 
   // ── Root ───────────────────────────────────────────────────────────────────
 
+  const mobileClass = mobileView === "pane" ? " ce-root--mobile-pane" : " ce-root--mobile-tree";
+
   return (
-    <div className="ce-root">
+    <div className={`ce-root${mobileClass}`}>
       {tree}
       {pane}
 

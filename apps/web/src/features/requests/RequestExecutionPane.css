@@ -514,3 +514,76 @@
 }
 :root[data-theme="dark"] .rp-body-pre { color: var(--text, #e2e8f0); }
 :root[data-theme="dark"] .rp-response__warn { color: #fcd34d; }
+
+/* ── Mobile adaptations ─────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .rp-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .rp-send-btn {
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+
+  .rp-url-bar {
+    padding: 8px 14px;
+  }
+
+  .rp-url-bar__value {
+    font-size: 11.5px;
+  }
+
+  .rp-breadcrumb {
+    padding: 5px 14px;
+    font-size: 11px;
+  }
+
+  .rp-tabs {
+    padding: 0 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rp-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rp-tab {
+    padding: 9px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .rp-body-pre {
+    padding: 12px 14px;
+    font-size: 11.5px;
+  }
+
+  .rp-headers-table tbody td {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .rp-headers-table thead th {
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+
+  .rp-response__status-bar {
+    padding: 8px 14px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .rp-details-panel {
+    padding: 14px;
+  }
+
+  .rp-details {
+    gap: 6px 12px;
+    font-size: 12px;
+  }
+}

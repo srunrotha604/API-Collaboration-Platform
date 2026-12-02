@@ -22,6 +22,6 @@ export function createWorkspaceConnection(
         return delays[Math.min(context.previousRetryCount, delays.length - 1)];
       },
     })
-    .configureLogging(LogLevel.Information)
+    .configureLogging(LogLevel.Warning)
     .build();
 }

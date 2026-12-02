@@ -11,7 +11,9 @@ function LoginContent() {
   const { user, login } = useAuth();
 
   const redirectTo = searchParams.get("redirect") ?? "/workspaces";
-  const safeRedirect = redirectTo.startsWith("/") ? redirectTo : "/workspaces";
+  // Reject protocol-relative URLs like //evil.com that start with "/" but
+  // navigate off-origin when followed by a second slash.
+  const safeRedirect = /^\/(?!\/)/.test(redirectTo) ? redirectTo : "/workspaces";
   const sessionExpired = searchParams.get("session") === "expired";
 
   useEffect(() => {

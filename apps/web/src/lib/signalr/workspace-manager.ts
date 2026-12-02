@@ -15,12 +15,11 @@ export class WorkspaceConnectionManager {
     this.connection = createWorkspaceConnection(accessTokenFactory);
 
     this.connection.onreconnected(async () => {
-      console.info("SignalR reconnected.");
       await this.restoreWorkspaces();
     });
 
     this.connection.onclose((error) => {
-      console.warn("SignalR connection closed.", error);
+      if (error) console.warn("SignalR connection closed with error.", error);
     });
   }
 
@@ -34,7 +33,6 @@ export class WorkspaceConnectionManager {
     }
 
     await this.connection.start();
-    console.info("SignalR connected.");
   }
 
   async join(workspaceId: string): Promise<void> {

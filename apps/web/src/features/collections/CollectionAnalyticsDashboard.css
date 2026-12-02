@@ -572,3 +572,59 @@ html.dark {
     color: #f87171;
   }
 }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .cad {
+    padding: 16px;
+  }
+
+  .cad__header {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .cad__title {
+    font-size: 16px;
+  }
+
+  .cad__controls {
+    width: 100%;
+  }
+
+  .cad__date-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cad__stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cad__percentile-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cad__dist-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Ensure chart doesn't overflow on small screens */
+  .cad__chart-wrap {
+    overflow-x: auto;
+  }
+
+  .cad__timeseries-svg {
+    min-width: 320px;
+  }
+
+  .cad__timeseries-summary {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .cad__section {
+    padding: 14px;
+  }
+}

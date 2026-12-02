@@ -803,3 +803,11 @@ html.dark {
     color: #64748b;
   }
 }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .rhp {
+    padding: 12px 14px;
+  }
+}

@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-12-01 (Step 334)
+> Last updated: 2026-12-02 (Step 337)
 
 ---
 
@@ -540,6 +540,8 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 | 332 | Notifications — notification center, bell badge, real-time SignalR delivery, browser notifications, preferences | ✅ Complete |
 | 333 | Web application settings — Appearance, Editor, Requests, General, Notifications, Account; modal via header gear icon; localStorage persistence | ✅ Complete |
 | 334 | Global search — Cmd+K dialog, workspace/collection/request results, debounce, AbortController, keyboard navigation | ✅ Complete |
+| 336 | Error handling, loading states, empty states — `extractErrorMessage`, shared `ErrorState`/`LoadingState`/`EmptyState`/`InlineError`/`Skeleton` components, `global-error.tsx`, applied to WorkspaceMembers and HistorySection | ✅ Complete |
+| 337 | Responsive design — mobile sidebar drawer, CollectionExplorer tree/pane toggle, WebHeader, RequestExecutionPane, analytics, history, dialogs, settings modal bottom-sheet | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -570,6 +572,8 @@ docs/
 │   ├── web-notifications.md           ← Step 332 details
 │   ├── web-settings.md               ← Step 333 details
 │   ├── web-global-search.md          ← Step 334 details
+│   ├── web-error-handling.md         ← Step 336 details
+│   ├── web-responsive-design.md      ← Step 337 details
 │   ├── web-application-audit.md
 │   └── web-architecture-review.md
 └── desktop/

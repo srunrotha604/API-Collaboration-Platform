@@ -93,3 +93,16 @@ html.dark {
   & .ws-settings__delete-btn:hover { background: rgba(220, 38, 38, 0.1); border-color: #f87171; }
   & .ws-settings__hint { color: #64748b; }
 }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .ws-settings__field-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ws-settings__card {
+    padding: 16px;
+  }
+}

@@ -109,3 +109,21 @@ html.dark {
   & .wm-loading { color: #94a3b8; }
   & .wm-loading__spinner { border-color: #334155; border-top-color: #6366f1; }
 }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 480px) {
+  .wm-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .wm-row__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .wm-row__email {
+    display: none;
+  }
+}

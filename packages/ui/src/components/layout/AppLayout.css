@@ -47,8 +47,73 @@
   display: none;
 }
 
+/* ── Hamburger button (desktop: hidden) ───────────────────────────────────── */
+
+.apihub-layout__hamburger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.apihub-layout__hamburger:hover {
+  background: var(--surface-hover, #f1f5f9);
+  color: var(--text, #0f172a);
+}
+
+/* ── Mobile overlay backdrop ─────────────────────────────────────────────── */
+
+.apihub-layout__mobile-overlay {
+  display: none;
+}
+
+/* ── Mobile breakpoint ───────────────────────────────────────────────────── */
+
 @media (max-width: 768px) {
+  .apihub-layout__hamburger {
+    display: flex;
+  }
+
+  .apihub-layout__mobile-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 299;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
   .apihub-layout__sidebar {
-    width: 200px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 280px;
+    height: 100%;
+    z-index: 300;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 4px 0 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .apihub-layout__sidebar--mobile-open {
+    transform: translateX(0);
+  }
+
+  .apihub-layout__main {
+    width: 100%;
+  }
+
+  .apihub-layout__header {
+    padding: 0 16px;
   }
 }

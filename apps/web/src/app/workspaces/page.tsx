@@ -60,10 +60,12 @@ function CreateWorkspaceModal({
       position: "fixed", inset: 0, zIndex: 500,
       background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
       display: "flex", alignItems: "center", justifyContent: "center",
+      padding: "16px",
     }}>
       <div style={{
         background: "var(--modal-bg, #fff)", borderRadius: "16px", padding: "32px",
         width: "100%", maxWidth: "420px", boxShadow: "0 24px 64px rgba(0,0,0,0.25)",
+        maxHeight: "calc(100vh - 32px)", overflowY: "auto",
       }}>
         <h2 style={{ margin: "0 0 20px", fontSize: "18px", fontWeight: 700 }}>New workspace</h2>
         <form onSubmit={handleSubmit}>
@@ -152,10 +154,12 @@ function EditWorkspaceModal({
       position: "fixed", inset: 0, zIndex: 500,
       background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
       display: "flex", alignItems: "center", justifyContent: "center",
+      padding: "16px",
     }}>
       <div style={{
         background: "var(--modal-bg, #fff)", borderRadius: "16px", padding: "32px",
         width: "100%", maxWidth: "420px", boxShadow: "0 24px 64px rgba(0,0,0,0.25)",
+        maxHeight: "calc(100vh - 32px)", overflowY: "auto",
       }}>
         <h2 style={{ margin: "0 0 20px", fontSize: "18px", fontWeight: 700 }}>Edit workspace</h2>
         <form onSubmit={handleSubmit}>
@@ -245,19 +249,19 @@ function WorkspaceContent({
         : <div style={{ padding: "32px", color: "#64748b" }}>Select a workspace to view history.</div>;
     case "members":
       return (
-        <div style={{ padding: "32px" }}>
+        <div style={{ padding: "clamp(16px, 3vw, 32px)" }}>
           <WorkspaceMembers />
         </div>
       );
     case "invitations":
       return (
-        <div style={{ padding: "32px" }}>
+        <div style={{ padding: "clamp(16px, 3vw, 32px)" }}>
           <WorkspaceInvitations />
         </div>
       );
     case "settings":
       return (
-        <div style={{ padding: "32px" }}>
+        <div style={{ padding: "clamp(16px, 3vw, 32px)" }}>
           <WorkspaceSettings onDeleted={onWorkspaceDeleted} />
         </div>
       );

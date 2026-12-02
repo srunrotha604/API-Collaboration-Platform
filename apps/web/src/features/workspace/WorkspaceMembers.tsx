@@ -6,6 +6,8 @@ import type { WorkspaceMemberListItem } from "@apihub/api-client";
 import { ConfirmDialog } from "@apihub/ui";
 import { useWorkspace } from "@/providers/WorkspaceProvider";
 import { workspaceMemberService } from "@/lib/api";
+import { InlineError } from "@/components/ui";
+import { extractErrorMessage } from "@/lib/errors";
 import {
   canManageMembers,
   canChangeRole,
@@ -66,8 +68,8 @@ export function WorkspaceMembers() {
       await workspaceMemberService.remove(selectedWorkspace.id, pendingAction.member.userId);
       setPendingAction(null);
       reloadMembers();
-    } catch {
-      setActionError("Failed to remove member. Please try again.");
+    } catch (err) {
+      setActionError(extractErrorMessage(err, "Failed to remove member. Please try again."));
     } finally {
       setActing(false);
     }
@@ -82,8 +84,8 @@ export function WorkspaceMembers() {
       setPendingAction(null);
       // Reload workspaces — user has left so it may disappear from the list
       window.location.reload();
-    } catch {
-      setActionError("Failed to leave workspace. Please try again.");
+    } catch (err) {
+      setActionError(extractErrorMessage(err, "Failed to leave workspace. Please try again."));
       setActing(false);
     }
   }
@@ -95,8 +97,8 @@ export function WorkspaceMembers() {
     try {
       await workspaceMemberService.updateRole(selectedWorkspace.id, member.userId, newRole);
       reloadMembers();
-    } catch {
-      setActionError("Failed to update role. Please try again.");
+    } catch (err) {
+      setActionError(extractErrorMessage(err, "Failed to update role. Please try again."));
     } finally {
       setChangingRoleFor(null);
     }
@@ -112,7 +114,7 @@ export function WorkspaceMembers() {
       </div>
 
       {actionError && (
-        <div className="wm-error">{actionError}</div>
+        <InlineError message={actionError} onDismiss={() => setActionError(null)} />
       )}
 
       <div className="wm-list">
