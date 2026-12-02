@@ -127,3 +127,8 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-backdrop { animation: none; }
+  .cd { animation: none; }
+}

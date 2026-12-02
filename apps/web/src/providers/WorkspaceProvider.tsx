@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -107,29 +108,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [selectedWorkspaceId, membersVersion]);
 
-  const selectedWorkspace = workspaces.find((w) => w.id === selectedWorkspaceId) ?? null;
   const updateWorkspace = useCallback(() => { void reloadWorkspaces(); }, [reloadWorkspaces]);
-  const currentMembership = members.find((m) => m.userId === user?.userId) ?? null;
-  const currentRole = currentMembership?.role ?? null;
+
+  const contextValue = useMemo<WorkspaceContextValue>(() => {
+    const selectedWorkspace = workspaces.find((w) => w.id === selectedWorkspaceId) ?? null;
+    const currentMembership = members.find((m) => m.userId === user?.userId) ?? null;
+    const currentRole = currentMembership?.role ?? null;
+    return {
+      workspaces,
+      selectedWorkspaceId,
+      selectedWorkspace,
+      setSelectedWorkspaceId,
+      loading,
+      error,
+      reloadWorkspaces,
+      updateWorkspace,
+      members,
+      membersLoading,
+      reloadMembers,
+      currentMembership,
+      currentRole,
+    };
+  }, [
+    workspaces,
+    selectedWorkspaceId,
+    setSelectedWorkspaceId,
+    loading,
+    error,
+    reloadWorkspaces,
+    updateWorkspace,
+    members,
+    membersLoading,
+    reloadMembers,
+    user?.userId,
+  ]);
 
   return (
-    <WorkspaceContext.Provider
-      value={{
-        workspaces,
-        selectedWorkspaceId,
-        selectedWorkspace,
-        setSelectedWorkspaceId,
-        loading,
-        error,
-        reloadWorkspaces,
-        updateWorkspace,
-        members,
-        membersLoading,
-        reloadMembers,
-        currentMembership,
-        currentRole,
-      }}
-    >
+    <WorkspaceContext.Provider value={contextValue}>
       {children}
     </WorkspaceContext.Provider>
   );

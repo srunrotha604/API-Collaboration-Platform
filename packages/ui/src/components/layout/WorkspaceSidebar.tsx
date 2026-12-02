@@ -91,7 +91,7 @@ export function WorkspaceSidebar({
         <span>APIHub</span>
       </div>
 
-      <nav className="apihub-sidebar__navigation">
+      <nav className="apihub-sidebar__navigation" aria-label="Workspace navigation">
         {navigationItems.map((item) => (
           <button
             key={item.id}

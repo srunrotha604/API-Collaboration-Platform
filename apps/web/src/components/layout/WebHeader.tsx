@@ -91,6 +91,7 @@ export function WebHeader() {
         <NotificationBell />
 
         <button
+          type="button"
           className="apihub-header__theme-toggle"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
@@ -99,6 +100,7 @@ export function WebHeader() {
         </button>
 
         <button
+          type="button"
           className="apihub-header__theme-toggle"
           onClick={() => setSettingsOpen(true)}
           aria-label="Open application settings"
@@ -111,7 +113,7 @@ export function WebHeader() {
           <span className="apihub-header__email">{user?.email}</span>
         </div>
 
-        <button className="apihub-header__signout" onClick={() => void handleLogout()}>
+        <button type="button" className="apihub-header__signout" onClick={() => void handleLogout()}>
           Sign out
         </button>
       </div>

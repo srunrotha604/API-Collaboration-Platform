@@ -227,6 +227,21 @@ body {
   transform: translateY(-1px);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .lp-btn {
+    transition: none;
+  }
+  .lp-btn--hero-primary:hover {
+    transform: none;
+  }
+  .lp-feature-card {
+    transition: none;
+  }
+  .lp-feature-card:hover {
+    transform: none;
+  }
+}
+
 .lp-btn--hero-ghost {
   padding: 12px 24px;
   font-size: 15px;

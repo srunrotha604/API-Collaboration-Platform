@@ -914,6 +914,7 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
               type="button"
               className="ce-folder__toggle"
               onClick={() => toggleFolder(colId, folder.id)}
+              aria-expanded={isOpen}
               aria-label={isOpen ? "Collapse folder" : "Expand folder"}
             >
               <ChevronIcon open={isOpen} />

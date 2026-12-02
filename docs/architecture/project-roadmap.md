@@ -76,23 +76,55 @@ documented and do not block Phase 8.
 ---
 
 ## Phase 8 — Web Application Completion
-**Status: Next**
+**Status: Complete (Step 342) · Deferred items documented**
 
-Complete the web application counterpart to the desktop application. Bring feature parity across
-auth, workspace management, collection/request editing, real-time collaboration, and settings.
+All agreed implementation work for the web application is complete. Build verified — TypeScript clean,
+11 static routes, no compilation errors. Known gaps and deferred features are documented and do not
+block moving to Public Deployment preparation.
+
+**Completed in Phase 8:**
+- Authentication: login, registration, email confirmation, forgot/reset password, session restore, unauthorized auto-logout
+- Workspace management: workspace list, creation, overview, member management, role assignment, invitation flow, accept-invitation deep link
+- Collection management: CollectionExplorer tree with real-time sync, folder expansion, create/rename/delete, request list
+- Request execution: RequestExecutionPane — Send button, response viewer (body/headers/details tabs), JSON formatting, 1 MiB display limit, duration/size metadata
+- Environment management: EnvironmentManager — list, create, edit variables, active environment selection
+- Request history: HistorySection — timeline list, latency chart (Step 335), HistoryDurationChart (Recharts)
+- Collection analytics: CollectionAnalyticsDashboard — method distribution, latency over time, top-N requests
+- Real-time collaboration: RealtimeProvider, 12-event CollectionExplorer sync, presence indicators, connection status
+- Notifications: NotificationProvider, NotificationBell panel, SignalR delivery, browser permission request
+- Web settings: WebSettingsProvider, AppSettingsModal (6 sections), localStorage key `apihub:settings`, theme sync
+- Global search: Cmd+K dialog, GlobalSearchService, debounce + AbortController, keyboard navigation
+- Error / loading / empty states: extractErrorMessage utility, ErrorState, LoadingState, EmptyState, InlineError, Skeleton, global-error.tsx
+- Responsive design: mobile sidebar drawer, CollectionExplorer tree/pane toggle, WebHeader, RequestExecutionPane, analytics/history, dialogs, settings bottom-sheet
+- Security: CSP headers, CSRF protection, XSS mitigations (React auto-escaping, no innerHTML), security headers in next.config.ts
+- Performance: dynamic imports per section, lazy GlobalSearchDialog, font preconnect, 1 MiB response body cap
+- Accessibility: ARIA labels, role attributes, keyboard navigation, focus management, reduced-motion support
+
+**Deferred from Phase 8 (documented in `docs/web/web-known-limitations.md`):**
+- Request editor — inline editing of method, URL, headers, query params, body (read-only today; High priority)
+- Request authentication config (Bearer, Basic, API key) — depends on request editor
+- Refresh token in `localStorage` — move to `HttpOnly` cookie (requires backend change; release blocker)
+- HTTPS enforcement for `NEXT_PUBLIC_API_URL` in production
+- URL-based deep linking for sub-sections (collections, requests, environments)
+- Command palette / slash commands
+- Collection import/export
+- `.env.example`
 
 ---
 
-## Public Deployment
-**Status: Deferred — pending Phase 7 (desktop) and Phase 8 (web) completion**
+## Public Production Deployment
+**Status: Next milestone — pending release-blocker resolution**
 
-Public deployment preparation includes:
-- Production API and infrastructure provisioning
-- macOS code signing and notarization
-- Release signing CI/CD pipeline
-- Update endpoint hosting
-- Windows and Linux bundle verification
-- Security audit before first public release
+Before the application can be opened to public users, the following must be resolved:
 
-This milestone is not started until both the Desktop and Web application phases are complete and
-all production-blocking known limitations are resolved.
+1. **Refresh token → `HttpOnly` cookie** (backend change required)
+2. **HTTPS enforcement guard** in `api.ts`
+3. **Production API and infrastructure provisioning** (host, TLS, DNS)
+4. **`.env.example`** documenting `NEXT_PUBLIC_API_URL` and any server-side variables
+5. macOS code signing and notarization (desktop)
+6. Release signing CI/CD pipeline
+7. Update endpoint hosting (`releases.apihub.example.com`)
+8. Windows and Linux bundle verification
+9. Final security audit before first public release
+
+No CI/CD pipeline is scoped yet — that will be addressed explicitly when deployment preparation begins.

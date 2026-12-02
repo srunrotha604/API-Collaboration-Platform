@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import {
   AppLayout,
   WorkspaceSidebar,
@@ -13,16 +14,66 @@ import { WorkspaceProvider, useWorkspace } from "@/providers/WorkspaceProvider";
 import { RealtimeProvider } from "@/providers/RealtimeProvider";
 import { NotificationProvider } from "@/providers/NotificationProvider";
 import { WebSettingsProvider } from "@/providers/WebSettingsProvider";
-import { GlobalSearchDialog } from "@/features/global-search/GlobalSearchDialog";
+// WorkspaceOverview is the default section — load it eagerly.
 import { WorkspaceOverview } from "@/features/workspace/WorkspaceOverview";
-import { WorkspaceSettings } from "@/features/workspace/WorkspaceSettings";
-import { WorkspaceMembers } from "@/features/workspace/WorkspaceMembers";
-import { WorkspaceInvitations } from "@/features/workspace/WorkspaceInvitations";
-import { HistorySection } from "@/features/history/HistorySection";
-import { CollectionExplorer } from "@/features/collections/CollectionExplorer";
-import { EnvironmentManager } from "@/features/environments/EnvironmentManager";
 import { WebHeader } from "@/components/layout/WebHeader";
 import { workspaceService } from "@/lib/api";
+
+// ── Section loading placeholder ─────────────────────────────
+function SectionFallback() {
+  return (
+    <div style={{
+      padding: "clamp(16px, 3vw, 32px)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      minHeight: "200px",
+    }}>
+      <div style={{
+        width: 24, height: 24, borderRadius: "50%",
+        border: "2.5px solid #e2e8f0", borderTopColor: "#6366f1",
+        animation: "spin 0.7s linear infinite",
+      }} />
+    </div>
+  );
+}
+
+// ── Heavy sections — split into separate JS chunks ──────────
+// Each section is only downloaded when the user first navigates to it.
+
+const CollectionExplorer = dynamic(
+  () => import("@/features/collections/CollectionExplorer").then((m) => ({ default: m.CollectionExplorer })),
+  { ssr: false, loading: SectionFallback },
+);
+
+const EnvironmentManager = dynamic(
+  () => import("@/features/environments/EnvironmentManager").then((m) => ({ default: m.EnvironmentManager })),
+  { ssr: false, loading: SectionFallback },
+);
+
+const HistorySection = dynamic(
+  () => import("@/features/history/HistorySection").then((m) => ({ default: m.HistorySection })),
+  { ssr: false, loading: SectionFallback },
+);
+
+const WorkspaceSettings = dynamic(
+  () => import("@/features/workspace/WorkspaceSettings").then((m) => ({ default: m.WorkspaceSettings })),
+  { ssr: false, loading: SectionFallback },
+);
+
+const WorkspaceMembers = dynamic(
+  () => import("@/features/workspace/WorkspaceMembers").then((m) => ({ default: m.WorkspaceMembers })),
+  { ssr: false, loading: SectionFallback },
+);
+
+const WorkspaceInvitations = dynamic(
+  () => import("@/features/workspace/WorkspaceInvitations").then((m) => ({ default: m.WorkspaceInvitations })),
+  { ssr: false, loading: SectionFallback },
+);
+
+// GlobalSearchDialog is opened only on Cmd+K — always lazy.
+const GlobalSearchDialog = dynamic(
+  () => import("@/features/global-search/GlobalSearchDialog").then((m) => ({ default: m.GlobalSearchDialog })),
+  { ssr: false },
+);
 
 // ── Create workspace modal ──────────────────────────────────
 
@@ -297,14 +348,17 @@ function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function handleWorkspaceDeleted() {
+  const handleWorkspaceDeleted = useCallback(() => {
     setActiveSection("overview");
-  }
+  }, []);
 
-  function handleWorkspaceSwitched(id: string) {
+  const handleWorkspaceSwitched = useCallback((id: string) => {
     setSelectedWorkspaceId(id);
     setActiveSection("overview");
-  }
+  }, [setSelectedWorkspaceId]);
+
+  const handleOpenCreate = useCallback(() => setShowCreate(true), []);
+  const handleOpenEdit = useCallback(() => setShowEdit(true), []);
 
   return (
     <>
@@ -316,7 +370,7 @@ function AppShell() {
               selectedWorkspaceId={selectedWorkspaceId ?? ""}
               loading={loading}
               onChange={handleWorkspaceSwitched}
-              onCreateWorkspace={() => setShowCreate(true)}
+              onCreateWorkspace={handleOpenCreate}
             />
             <WorkspaceSidebar
               activeSection={activeSection}
@@ -328,8 +382,8 @@ function AppShell() {
       >
         <WorkspaceContent
           section={activeSection}
-          onCreateWorkspace={() => setShowCreate(true)}
-          onEditWorkspace={() => setShowEdit(true)}
+          onCreateWorkspace={handleOpenCreate}
+          onEditWorkspace={handleOpenEdit}
           onWorkspaceDeleted={handleWorkspaceDeleted}
           onNavigate={setActiveSection}
         />

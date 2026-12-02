@@ -1,6 +1,7 @@
 "use client";
 
 import "./HistoryDurationChart.css";
+import { useMemo } from "react";
 import type { RequestHistoryResponse } from "@apihub/api-client";
 import { formatDuration } from "@apihub/utils";
 
@@ -9,7 +10,14 @@ interface Props {
 }
 
 export function HistoryDurationChart({ items }: Props) {
-  const executions = [...items].reverse();
+  const executions = useMemo(() => [...items].reverse(), [items]);
+
+  const { maxDuration, averageDuration } = useMemo(() => ({
+    maxDuration: Math.max(1, ...executions.map((item) => item.durationMs)),
+    averageDuration: executions.length > 0
+      ? executions.reduce((total, item) => total + item.durationMs, 0) / executions.length
+      : 0,
+  }), [executions]);
 
   if (executions.length === 0) {
     return (
@@ -19,10 +27,6 @@ export function HistoryDurationChart({ items }: Props) {
       </section>
     );
   }
-
-  const maxDuration = Math.max(1, ...executions.map((item) => item.durationMs));
-  const averageDuration =
-    executions.reduce((total, item) => total + item.durationMs, 0) / executions.length;
 
   return (
     <section className="history-duration-chart">

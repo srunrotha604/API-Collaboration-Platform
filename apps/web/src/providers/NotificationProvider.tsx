@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -221,22 +222,34 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     writeBrowserNotifPref(enabled);
   }, []);
 
+  const contextValue = useMemo<NotificationContextValue>(() => ({
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    browserPermission,
+    browserNotificationsEnabled,
+    markAsRead,
+    markAllAsRead,
+    requestBrowserPermission,
+    setBrowserNotificationsEnabled,
+    reload,
+  }), [
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    browserPermission,
+    browserNotificationsEnabled,
+    markAsRead,
+    markAllAsRead,
+    requestBrowserPermission,
+    setBrowserNotificationsEnabled,
+    reload,
+  ]);
+
   return (
-    <NotificationContext.Provider
-      value={{
-        notifications,
-        unreadCount,
-        loading,
-        error,
-        browserPermission,
-        browserNotificationsEnabled,
-        markAsRead,
-        markAllAsRead,
-        requestBrowserPermission,
-        setBrowserNotificationsEnabled,
-        reload,
-      }}
-    >
+    <NotificationContext.Provider value={contextValue}>
       {children}
     </NotificationContext.Provider>
   );

@@ -27,7 +27,7 @@ export function setUnauthorizedHandler(handler: () => void) {
 }
 
 export const api = createApiClient({
-  baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080",
+  baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5072",
 
   onTokensUpdated: async (tokens) => {
     writeStoredRefreshToken(tokens.refreshToken);

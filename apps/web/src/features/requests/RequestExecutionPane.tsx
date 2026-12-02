@@ -186,8 +186,8 @@ export function RequestExecutionPane({
       {/* Response viewer */}
       {response && (
         <div className="rp-response">
-          {/* Status bar */}
-          <div className="rp-response__status-bar">
+          {/* Status bar — aria-live announces new results to screen readers */}
+          <div className="rp-response__status-bar" aria-live="polite" aria-atomic="true">
             <span className={`rp-status ${statusClass}`}>
               {response.statusCode ?? (response.isSuccessful ? "OK" : "Error")}{" "}
               {response.reasonPhrase ?? ""}
@@ -223,28 +223,31 @@ export function RequestExecutionPane({
           )}
 
           {/* Response tabs */}
-          <nav className="rp-tabs" aria-label="Response sections">
+          <div role="tablist" className="rp-tabs" aria-label="Response sections">
             {(["body", "headers", "details"] as ResponseTab[]).map((tab) => (
               <button
                 key={tab}
                 type="button"
+                role="tab"
+                id={`rp-tab-${tab}`}
+                aria-selected={activeTab === tab}
+                aria-controls={`rp-panel-${tab}`}
                 className={`rp-tab${activeTab === tab ? " rp-tab--active" : ""}`}
                 onClick={() => setActiveTab(tab)}
-                aria-pressed={activeTab === tab}
               >
                 {tab === "headers"
                   ? `Headers (${Object.keys(response.responseHeaders).length})`
                   : tab.charAt(0).toUpperCase() + tab.slice(1)}
               </button>
             ))}
-          </nav>
+          </div>
 
           {/* Tab content */}
           <div className="rp-tab-content">
 
             {/* Body */}
             {activeTab === "body" && (
-              <div className="rp-body-panel">
+              <div className="rp-body-panel" role="tabpanel" id="rp-panel-body" aria-labelledby="rp-tab-body">
                 <div className="rp-body-toolbar">
                   <span className="rp-body-toolbar__type">
                     {isJson ? "JSON" : (response.contentType ?? "Text")}
@@ -263,7 +266,7 @@ export function RequestExecutionPane({
 
             {/* Headers */}
             {activeTab === "headers" && (
-              <div className="rp-headers-panel">
+              <div className="rp-headers-panel" role="tabpanel" id="rp-panel-headers" aria-labelledby="rp-tab-headers">
                 {Object.keys(response.responseHeaders).length === 0 ? (
                   <div className="rp-headers-empty">No response headers.</div>
                 ) : (
@@ -289,7 +292,7 @@ export function RequestExecutionPane({
 
             {/* Details */}
             {activeTab === "details" && (
-              <div className="rp-details-panel">
+              <div className="rp-details-panel" role="tabpanel" id="rp-panel-details" aria-labelledby="rp-tab-details">
                 <dl className="rp-details">
                   <dt>Method</dt>
                   <dd>{response.method}</dd>

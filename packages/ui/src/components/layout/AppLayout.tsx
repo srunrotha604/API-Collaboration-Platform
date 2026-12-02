@@ -48,6 +48,7 @@ export function AppLayout({
 
       <aside
         className={`apihub-layout__sidebar${mobileSidebarOpen ? " apihub-layout__sidebar--mobile-open" : ""}`}
+        aria-label="Sidebar"
         onClick={handleSidebarClick}
       >
         {sidebar}

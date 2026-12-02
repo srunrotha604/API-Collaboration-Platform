@@ -36,8 +36,15 @@ export function WorkspaceSwitcher({
         setOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   return (
@@ -48,6 +55,8 @@ export function WorkspaceSwitcher({
         type="button"
         className="apihub-workspace-switcher__trigger"
         disabled={loading}
+        aria-expanded={open}
+        aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className="apihub-workspace-switcher__trigger-name">
@@ -57,7 +66,7 @@ export function WorkspaceSwitcher({
       </button>
 
       {open && (
-        <div className="apihub-workspace-switcher__dropdown">
+        <div className="apihub-workspace-switcher__dropdown" role="menu">
           {workspaces.length === 0 && (
             <div className="apihub-workspace-switcher__empty">
               No workspaces available
@@ -68,6 +77,7 @@ export function WorkspaceSwitcher({
             <button
               key={workspace.id}
               type="button"
+              role="menuitem"
               className={`apihub-workspace-switcher__option${
                 workspace.id === selectedWorkspaceId
                   ? " apihub-workspace-switcher__option--selected"
@@ -85,6 +95,7 @@ export function WorkspaceSwitcher({
           {onCreateWorkspace && (
             <button
               type="button"
+              role="menuitem"
               className="workspace-switcher__create"
               onClick={() => {
                 setOpen(false);

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/providers/AuthProvider";
 import { workspaceInvitationService } from "@/lib/api";
 
 type Phase = "loading" | "prompt" | "accepting" | "success" | "error";
 
-export default function AcceptInvitationPage() {
+function AcceptInvitationContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -206,3 +206,11 @@ const spinnerStyle: React.CSSProperties = {
   animation: "spin 0.7s linear infinite",
   marginBottom: "16px",
 };
+
+export default function AcceptInvitationPage() {
+  return (
+    <Suspense>
+      <AcceptInvitationContent />
+    </Suspense>
+  );
+}
