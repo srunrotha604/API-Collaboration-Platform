@@ -3,7 +3,9 @@ using ApiHub.Api.Data;
 
 namespace ApiHub.Api.HealthChecks;
 
-public class DatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHealthCheck
+public class DatabaseHealthCheck(
+    IServiceScopeFactory scopeFactory,
+    ILogger<DatabaseHealthCheck> logger) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
@@ -16,7 +18,8 @@ public class DatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHealthChe
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Unhealthy(ex.Message);
+            logger.LogError(ex, "Database health check failed.");
+            return HealthCheckResult.Unhealthy("Database is unreachable.");
         }
     }
 }

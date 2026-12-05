@@ -3,7 +3,9 @@ using StackExchange.Redis;
 
 namespace ApiHub.Api.HealthChecks;
 
-public class RedisHealthCheck(IConnectionMultiplexer mux) : IHealthCheck
+public class RedisHealthCheck(
+    IConnectionMultiplexer mux,
+    ILogger<RedisHealthCheck> logger) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
@@ -14,7 +16,8 @@ public class RedisHealthCheck(IConnectionMultiplexer mux) : IHealthCheck
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Unhealthy(ex.Message);
+            logger.LogError(ex, "Redis health check failed.");
+            return HealthCheckResult.Unhealthy("Redis is unreachable.");
         }
     }
 }

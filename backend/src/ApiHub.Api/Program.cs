@@ -2,15 +2,19 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
+using Serilog.Events;
 using StackExchange.Redis;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using ApiHub.Api.Configuration;
 using ApiHub.Api.Data;
 using ApiHub.Api.HealthChecks;
@@ -47,16 +51,62 @@ try
            .ReadFrom.Services(services)
            .Enrich.FromLogContext());
 
+    // ── Startup configuration guard ──────────────────────────────────────────
+    // Fail fast when required configuration is missing or placeholder. This
+    // prevents the API from starting in a misconfigured, insecure state.
+    var jwtSection = builder.Configuration.GetSection(JwtSettings.Section).Get<JwtSettings>();
+    if (string.IsNullOrWhiteSpace(jwtSection?.Key) ||
+        jwtSection.Key.StartsWith("CHANGE_THIS", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "Jwt:Key is not configured. Set a secure random key (≥32 chars) via " +
+            "the Jwt__Key environment variable or appsettings.Local.json. " +
+            "Never use the placeholder value in production.");
+    }
+    if (System.Text.Encoding.UTF8.GetByteCount(jwtSection.Key) < 32)
+    {
+        throw new InvalidOperationException(
+            "Jwt:Key must be at least 32 bytes (256 bits) for HMAC-SHA256. " +
+            "Use a randomly generated key of 32 or more characters.");
+    }
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings:DefaultConnection is required.");
+    }
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Redis")))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings:Redis is required.");
+    }
+
     // ── Typed configuration ──────────────────────────────────────────────────
     builder.Services.Configure<JwtSettings>(
         builder.Configuration.GetSection(JwtSettings.Section));
     builder.Services.Configure<EmailSettings>(
         builder.Configuration.GetSection(EmailSettings.Section));
 
+    // ── Host configuration ───────────────────────────────────────────────────
+    builder.Services.Configure<HostOptions>(options =>
+    {
+        // Allow 30 s for in-flight requests to complete before the process exits.
+        options.ShutdownTimeout = TimeSpan.FromSeconds(30);
+    });
+
     // ── Database ─────────────────────────────────────────────────────────────
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
     builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0))));
+        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0)),
+            mySqlOptions =>
+            {
+                // Retry up to 3 times on transient failures (network blips, connection pool exhaustion).
+                mySqlOptions.EnableRetryOnFailure(
+                    maxRetryCount: 3,
+                    maxRetryDelay: TimeSpan.FromSeconds(5),
+                    errorNumbersToAdd: null);
+                // Explicit 30-second command timeout; matches EF Core default but documents intent.
+                mySqlOptions.CommandTimeout(30);
+            }));
 
     // ── Identity ─────────────────────────────────────────────────────────────
     builder.Services
@@ -94,7 +144,10 @@ try
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            // Tight clock skew: tokens expire close to their stated time.
+            // 30 seconds allows for minor NTP drift without materially extending lifetime.
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
         // Allow JWT from SignalR query string
         options.Events = new JwtBearerEvents
@@ -111,20 +164,192 @@ try
     });
 
     // ── Redis ─────────────────────────────────────────────────────────────────
-    var redisConnection = builder.Configuration.GetConnectionString("Redis")!;
-    builder.Services.AddSingleton<IConnectionMultiplexer>(
-        ConnectionMultiplexer.Connect(redisConnection));
+    // Redis is infrastructure-ready but unused at the application level today.
+    // AbortOnConnectFail=false: the API starts even if Redis is unreachable at
+    // boot — StackExchange.Redis reconnects in the background. Without this,
+    // a Redis outage would prevent the API from starting entirely.
+    var redisConnectionString = builder.Configuration.GetConnectionString("Redis")!;
+    builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
+    {
+        var redisLogger = sp.GetRequiredService<ILogger<IConnectionMultiplexer>>();
+
+        var opts = ConfigurationOptions.Parse(redisConnectionString);
+        opts.AbortOnConnectFail = false;
+        opts.ConnectTimeout = 5_000;
+        opts.SyncTimeout = 5_000;
+        opts.ReconnectRetryPolicy = new ExponentialRetry(1_000);
+
+        var mux = ConnectionMultiplexer.Connect(opts);
+
+        mux.ConnectionFailed += (_, e) =>
+            redisLogger.LogWarning(
+                "Redis connection failed — endpoint: {EndPoint}, failure: {FailureType}",
+                e.EndPoint, e.FailureType);
+
+        mux.ConnectionRestored += (_, e) =>
+            redisLogger.LogInformation(
+                "Redis connection restored — endpoint: {EndPoint}", e.EndPoint);
+
+        mux.ErrorMessage += (_, e) =>
+            redisLogger.LogError(
+                "Redis server error — endpoint: {EndPoint}, message: {Message}",
+                e.EndPoint, e.Message);
+
+        return mux;
+    });
 
     // ── SignalR ───────────────────────────────────────────────────────────────
     builder.Services.AddSignalR();
+
+    // ── Request body size limits ──────────────────────────────────────────────
+    // 25 MiB covers file upload endpoints; smaller JSON requests are validated at
+    // the application layer (DTO fields, execution-service body-size checks).
+    builder.WebHost.ConfigureKestrel(opts =>
+        opts.Limits.MaxRequestBodySize = 25 * 1024 * 1024);
+
+    // ── Rate limiting ─────────────────────────────────────────────────────────
+    builder.Services.AddRateLimiter(opts =>
+    {
+        opts.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        static string GetClientIp(HttpContext ctx) =>
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        static string GetUserId(HttpContext ctx) =>
+            ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? ctx.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown";
+
+        // Auth endpoints — keyed by IP (unauthenticated callers)
+        opts.AddPolicy("auth-login", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 10,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        opts.AddPolicy("auth-register", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(5),
+                    PermitLimit = 5,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        opts.AddPolicy("auth-forgot-password", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(15),
+                    PermitLimit = 3,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        opts.AddPolicy("auth-reset-password", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(5),
+                    PermitLimit = 5,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // Refresh tokens are called on page load and silently — allow more per IP.
+        opts.AddPolicy("auth-refresh", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 30,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        opts.AddPolicy("auth-confirm-email", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientIp(ctx),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromHours(1),
+                    PermitLimit = 10,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // Request execution — keyed by user ID (resource-intensive outbound HTTP)
+        opts.AddPolicy("execute-request", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"exec:{GetUserId(ctx)}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 30,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // File uploads — keyed by user ID
+        opts.AddPolicy("file-upload", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"upload:{GetUserId(ctx)}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 20,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // Invitation creation — strict; prevents invitation spam
+        opts.AddPolicy("invitation-create", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"invite:{GetUserId(ctx)}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromHours(1),
+                    PermitLimit = 10,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // General API — broad per-user limit covering CRUD, search, analytics, etc.
+        opts.AddPolicy("api-default", ctx =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"api:{GetUserId(ctx)}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    Window = TimeSpan.FromMinutes(1),
+                    PermitLimit = 300,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+    });
 
     // ── CORS ──────────────────────────────────────────────────────────────────
     builder.Services.AddCors(options =>
     {
         options.AddPolicy("WebClient", policy =>
             policy.WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? ["http://localhost:3000", "http://localhost:1420"])
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
+                  .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+                  .WithHeaders(
+                      "Content-Type",
+                      "Authorization",
+                      "Accept",
+                      "X-Correlation-ID",
+                      "X-Requested-With")
+                  .WithExposedHeaders("X-Correlation-ID")
                   .AllowCredentials());
     });
 
@@ -218,11 +443,29 @@ try
     var app = builder.Build();
 
     // ── Middleware pipeline ───────────────────────────────────────────────────
+
+    // Trust X-Forwarded-For / X-Forwarded-Proto from reverse proxies on
+    // RFC 1918 private networks (all Docker bridge / overlay ranges).
+    // This must run before UseHttpsRedirection so the scheme is correct.
+    var forwardedOptions = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    };
+    forwardedOptions.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("10.0.0.0/8"));
+    forwardedOptions.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("172.16.0.0/12"));
+    forwardedOptions.KnownIPNetworks.Add(System.Net.IPNetwork.Parse("192.168.0.0/16"));
+    app.UseForwardedHeaders(forwardedOptions);
+
     app.UseExceptionHandler();                      // global error → ProblemDetails
     app.UseMiddleware<CorrelationIdMiddleware>();    // attach/generate X-Correlation-ID
     app.UseSerilogRequestLogging(opts =>            // log every HTTP request
     {
         opts.MessageTemplate = "HTTP {RequestMethod} {RequestPath} → {StatusCode} ({Elapsed:0.0}ms) [{CorrelationId}]";
+        // Suppress health-check traffic from Info logs to avoid log noise.
+        opts.GetLevel = (ctx, _, _) =>
+            ctx.Request.Path.StartsWithSegments("/health")
+                ? LogEventLevel.Debug
+                : LogEventLevel.Information;
     });
 
     if (app.Environment.IsDevelopment())
@@ -234,6 +477,8 @@ try
     app.UseCors("WebClient");
     app.UseAuthentication();
     app.UseAuthorization();
+    // Rate limiter runs after auth so user-keyed policies have access to claims.
+    app.UseRateLimiter();
 
     // ── Versioned minimal API group ───────────────────────────────────────────
     var versionSet = app.NewApiVersionSet()
@@ -243,7 +488,8 @@ try
 
     var api = app
         .MapGroup("/api/v{version:apiVersion}")
-        .WithApiVersionSet(versionSet);
+        .WithApiVersionSet(versionSet)
+        .RequireRateLimiting("api-default");
 
     api.MapIdentityEndpoints();
 
@@ -260,7 +506,8 @@ try
 
     api.MapGroup(
             "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}")
-        .MapCollectionExecutionAnalyticsEndpoints();
+        .MapCollectionExecutionAnalyticsEndpoints()
+        .RequireAuthorization();
 
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/folders")
@@ -295,17 +542,20 @@ try
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests/{requestId:guid}")
         .MapExecuteApiRequestEndpoints()
-        .RequireAuthorization();
+        .RequireAuthorization()
+        .RequireRateLimiting("execute-request");
 
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
         .MapApiRequestFileEndpoints()
-        .RequireAuthorization();
+        .RequireAuthorization()
+        .RequireRateLimiting("file-upload");
 
     api.MapGroup(
         "/workspaces/{workspaceId:guid}/collections/{collectionId:guid}/requests")
         .MapApiRequestBinaryFileEndpoints()
-        .RequireAuthorization();
+        .RequireAuthorization()
+        .RequireRateLimiting("file-upload");
 
     api.MapGroup("/workspaces/{workspaceId:guid}/notifications")
         .MapWorkspaceNotificationEndpoints()

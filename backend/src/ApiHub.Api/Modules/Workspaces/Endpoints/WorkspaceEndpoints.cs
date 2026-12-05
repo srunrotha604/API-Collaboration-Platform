@@ -538,7 +538,8 @@ public static class WorkspaceEndpoints
                 });
             }
         })
-        .RequireAuthorization();
+        .RequireAuthorization()
+        .RequireRateLimiting("invitation-create");
 
         return endpoints;
     }

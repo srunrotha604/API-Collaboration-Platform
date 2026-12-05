@@ -58,7 +58,10 @@ public class SmtpEmailService(
             _settings.Password.Replace(" ", ""),
             ct);
 
-        await client.SendAsync(message, ct);
+        await client.SendAsync(
+            MimeKit.FormatOptions.Default,
+            new MailKit.Net.Smtp.SmtpSendRequest(message),
+            ct);
         await client.DisconnectAsync(quit: true, ct);
 
         logger.LogInformation(

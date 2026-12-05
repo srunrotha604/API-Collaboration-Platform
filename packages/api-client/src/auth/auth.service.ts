@@ -28,17 +28,19 @@ export class AuthService {
     );
   }
 
-  refresh(data: RefreshRequest) {
+  refresh(data?: RefreshRequest) {
     return this.api.post<LoginResponse>(
       "/api/v1/auth/refresh",
-      data
+      data ?? {}
     );
   }
 
-  logout(data: RefreshRequest) {
+  // data is optional for the web client which relies on the HttpOnly cookie.
+  // Desktop clients pass { refreshToken } from the OS keychain.
+  logout(data?: RefreshRequest) {
     return this.api.post<void>(
       "/api/v1/auth/logout",
-      data
+      data ?? {}
     );
   }
 

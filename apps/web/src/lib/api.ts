@@ -1,23 +1,5 @@
 import { createApiClient, type LoginResponse } from "@apihub/api-client";
 
-// ── Singleton storage key ──────────────────────────────────────────────────
-const REFRESH_TOKEN_KEY = "apihub:refresh_token";
-
-function readStoredRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try { return localStorage.getItem(REFRESH_TOKEN_KEY); } catch { return null; }
-}
-
-function writeStoredRefreshToken(token: string): void {
-  if (typeof window === "undefined") return;
-  try { localStorage.setItem(REFRESH_TOKEN_KEY, token); } catch { /* ignore */ }
-}
-
-function removeStoredRefreshToken(): void {
-  if (typeof window === "undefined") return;
-  try { localStorage.removeItem(REFRESH_TOKEN_KEY); } catch { /* ignore */ }
-}
-
 // ── API client singleton ───────────────────────────────────────────────────
 
 let unauthorizedHandler: (() => void) | undefined;
@@ -29,8 +11,10 @@ export function setUnauthorizedHandler(handler: () => void) {
 export const api = createApiClient({
   baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5072",
 
-  onTokensUpdated: async (tokens) => {
-    writeStoredRefreshToken(tokens.refreshToken);
+  // The refresh token is stored in an HttpOnly cookie set by the server.
+  // Nothing to persist client-side — this callback is intentionally a no-op.
+  onTokensUpdated: async (_tokens) => {
+    // No-op: the server manages the refresh-token cookie.
   },
 
   onUnauthorized: () => {
@@ -41,31 +25,26 @@ export const api = createApiClient({
 // ── Session persistence helpers ────────────────────────────────────────────
 
 /**
- * On page load, restore a previous session by exchanging the stored refresh
- * token for a new access token. Must be called before authSession.getCurrentUser().
+ * On page load, restore a previous session by calling the refresh endpoint.
+ * The browser automatically includes the HttpOnly refresh-token cookie — no
+ * token value is read or stored in JavaScript.
  */
 export async function initializeWebSession(): Promise<void> {
-  const stored = readStoredRefreshToken();
-  if (!stored) return;
   try {
     const tokens = await api.publicClient.post<LoginResponse>(
       "/api/v1/auth/refresh",
-      { refreshToken: stored }
+      {}   // no body — server reads the refresh token from the HttpOnly cookie
     );
     await api.tokenManager.setTokens(tokens);
   } catch {
-    removeStoredRefreshToken();
+    // No active session — user will need to log in.
   }
 }
 
-/** Remove the persisted refresh token on logout. */
+/** No-op kept for call-site compatibility. Cookie is cleared by the server logout endpoint. */
 export function clearWebSession(): void {
-  removeStoredRefreshToken();
-}
-
-/** The current stored refresh token — needed to revoke the server session. */
-export function getStoredRefreshToken(): string | null {
-  return readStoredRefreshToken();
+  // The refresh-token cookie is HttpOnly and cannot be cleared from JavaScript.
+  // The server clears it via Set-Cookie on the logout endpoint.
 }
 
 // ── Service exports ────────────────────────────────────────────────────────

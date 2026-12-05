@@ -1,3 +1,3 @@
 namespace ApiHub.Api.Modules.Identity.Models;
 
-public sealed record RefreshRequest(string RefreshToken);
+public sealed record RefreshRequest(string? RefreshToken);

@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-12-02 (Step 337)
+> Last updated: 2026-12-05 (Step 349)
 
 ---
 
@@ -174,7 +174,7 @@ collectionService, requestService, requestExecutionService,
 requestHistoryService, collectionAnalyticsService,
 environmentService, environmentVariableService
 ```
-Refresh token stored in `localStorage` key `apihub:refresh_token`.
+Refresh token stored in an HttpOnly cookie (`apihub_rt`, `SameSite=Strict`, `Path=/api/v1/auth`) set by the server. No token is written to `localStorage`.
 Unauthorized handler redirects to `/login?session=expired`.
 
 ### Web SignalR (`src/lib/signalr/`)
@@ -521,10 +521,31 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 8. **Workspace roles are enforced on backend.** Client-side role helpers in `workspace-permissions.ts` are UX only.
 9. **Desktop offline mode.** `connectivityMode === "offline-readonly"` disables all mutations, shows cached data with stale banner. Never auto-overwrite unsaved editor content.
 10. **SQLite VACUUM INTO.** Used for desktop backups — consistent hot backup with no downtime or file locking.
+11. **JWT access token lifetime is 15 minutes** (configured via `Jwt:ExpiryMinutes` in `appsettings.json`). Refresh tokens remain 7 days. Clock skew is 30 seconds (`ClockSkew = TimeSpan.FromSeconds(30)`). Key must be ≥ 32 bytes.
+12. **Redis is wired but unused at application level.** `IConnectionMultiplexer` is registered and health-checked, but no code currently reads/writes Redis. It is infrastructure-ready for a SignalR backplane when horizontal scaling is needed.
+13. **WorkspacePresenceService and WorkspaceConnectionTracker are in-memory singletons.** Presence state does not survive an API restart. Single-instance deployment is required until a Redis SignalR backplane is added.
+14. **EF Core migrations do not run automatically on startup.** Run `dotnet ef database update` as a separate deployment step before starting a new API container.
+15. **File attachments stored on a Docker volume** (`apihub_request_files`). The `apihub_dataprotection` volume (ASP.NET Data Protection key ring) must also be preserved — losing it forces re-authentication for all users.
 
 ---
 
-## Step completion status (as of 2026-11-29)
+## Release blockers (Phase 9)
+
+Must be resolved before any public launch:
+
+| # | Blocker | Area | Step |
+|---|---|---|---|
+| 1 | `ASPNETCORE_ENVIRONMENT: Development` in docker-compose.yml | Infrastructure | 357 |
+| 2 | ~~JWT key placeholder `CHANGE_THIS_...` as appsettings.json default~~ — startup guard + key-length validation added | Backend | ✅ 348 |
+| 3 | ~~Refresh token in `localStorage` (web) — needs `HttpOnly` cookie~~ — HttpOnly `SameSite=Strict` cookie implemented | Web / Backend | ✅ 348 |
+| 4 | No HTTPS enforcement guard for `NEXT_PUBLIC_API_URL` | Web | 359 |
+| 5 | Production API host, TLS, DNS not provisioned | Infrastructure | 360 |
+| 6 | Desktop updater endpoint is `releases.apihub.example.com` (placeholder) | Desktop | 358 |
+| 7 | macOS code signing and notarization not completed | Desktop | 358 |
+
+---
+
+## Step completion status (as of 2026-12-05)
 
 ### Web app
 | Step | Description | Status |
@@ -542,6 +563,22 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 | 334 | Global search — Cmd+K dialog, workspace/collection/request results, debounce, AbortController, keyboard navigation | ✅ Complete |
 | 336 | Error handling, loading states, empty states — `extractErrorMessage`, shared `ErrorState`/`LoadingState`/`EmptyState`/`InlineError`/`Skeleton` components, `global-error.tsx`, applied to WorkspaceMembers and HistorySection | ✅ Complete |
 | 337 | Responsive design — mobile sidebar drawer, CollectionExplorer tree/pane toggle, WebHeader, RequestExecutionPane, analytics, history, dialogs, settings modal bottom-sheet | ✅ Complete |
+| 338 | Security review — CSP headers, XSS mitigations, security headers in next.config.ts | ✅ Complete |
+| 339 | Performance optimization — dynamic imports, lazy loading, 1 MiB response cap | ✅ Complete |
+| 340 | Accessibility review — ARIA labels, keyboard nav, focus management, reduced-motion | ✅ Complete |
+| 341 | Integration review — full end-to-end flow audit, shared package usage, edge cases | ✅ Complete |
+| 342 | Web Application Finalization — final feature audit, documentation complete (23 docs), build verified, known limitations documented, roadmap updated. **Phase 8 complete.** | ✅ Complete |
+
+### Phase 9 — Pre-Deployment Readiness
+| Step | Description | Status |
+|---|---|---|
+| 343 | Project-Wide Audit — full monorepo survey; 7 release blockers identified; audit report at `docs/pre-deployment/project-wide-audit.md` | ✅ Complete |
+| 344 | Architecture Final Review — current + target production architecture documented; module review; auth boundaries; SignalR/Redis strategy; DB migration strategy; scalability limits; architectural decisions; `docs/pre-deployment/architecture-final-review.md` | ✅ Complete |
+| 345 | Backend Production Readiness — startup config guard, ForwardedHeaders middleware (RFC 1918 trusted), health check exception redaction, Serilog health-check log filter, explicit 30 s shutdown timeout; build passes; `docs/pre-deployment/backend-production-readiness.md` | ✅ Complete |
+| 346 | Database Production Readiness — MySQL 8.4 + utf8mb4 verified; EF Core `EnableRetryOnFailure` + `CommandTimeout(30)` added; fresh-DB migration bug fixed (`IF NOT EXISTS`); `AppDbContextFactory` hardcoded root creds replaced with env var; schema/index/cascade/security review; migration procedure documented; `docs/pre-deployment/database-production-readiness.md` | ✅ Complete |
+| 347 | Redis Production Readiness — Redis 7.4 + AOF verified; `requirepass` + `maxmemory 128mb` + `allkeys-lru` added to Docker; host port bound to `127.0.0.1`; `AbortOnConnectFail=false` + timeouts + event logging added to `ConnectionMultiplexer`; full usage audit (infrastructure-ready, zero app data); SignalR/presence in-memory architecture documented; `docs/pre-deployment/redis-production-readiness.md` | ✅ Complete |
+| 348 | Authentication Security Hardening — JWT: 15 min lifetime, 30 s ClockSkew, 32-byte key guard; HttpOnly `SameSite=Strict` cookie replaces `localStorage` for web refresh tokens; cookie-first fallback preserves desktop keychain flow; `docs/pre-deployment/authentication-security.md` | ✅ Complete |
+| 349 | API Security Hardening — rate limiting (10 named policies; auth per-IP, API per-user), CORS restricted to explicit methods/headers, Kestrel 25 MiB body limit, analytics group auth defense-in-depth, MailKit upgraded to 5.0.0 (CVE fixed), 2 transitive vulns documented as low-risk; `docs/pre-deployment/api-security-hardening.md` | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -558,24 +595,40 @@ Rich environment system with variable resolution, change tracking, diagnostics.
 ```
 docs/
 ├── architecture/
+│   └── project-roadmap.md            ← Phases 1-8 complete; Phase 9 in progress
+├── pre-deployment/
+│   ├── project-wide-audit.md         ← Step 343 — 7 blockers, full area findings
+│   ├── architecture-final-review.md  ← Step 344 — current + target arch, auth, SignalR, DB, scalability
+│   ├── backend-production-readiness.md ← Step 345 — exception handling, logging, health checks, proxy, shutdown
+│   ├── database-production-readiness.md ← Step 346 — MySQL config, EF Core resiliency, schema review, migrations, security
+│   ├── redis-production-readiness.md   ← Step 347 — Redis config, auth, ConnectionMultiplexer, usage audit, presence architecture
+│   ├── authentication-security.md     ← Step 348 — JWT signing, cookie architecture, CSRF, desktop keychain, rotation, session revocation
+│   └── api-security-hardening.md      ← Step 349 — rate limiting, CORS, body limits, auth audit, SSRF review, dep vulns
 ├── database/
 ├── web/
+│   ├── web-application-audit.md      ← Step 320 audit
+│   ├── web-architecture-review.md
 │   ├── web-authentication.md
 │   ├── web-workspace-management.md
 │   ├── web-team-collaboration.md
-│   ├── web-collection-management.md   ← Step 325 details
-│   ├── web-request-execution.md       ← Step 327 details
-│   ├── web-environment-management.md  ← Step 328 details
-│   ├── web-request-history.md         ← Step 329 details
-│   ├── web-collection-analytics.md    ← Step 330 details
-│   ├── web-realtime-collaboration.md  ← Step 331 details
-│   ├── web-notifications.md           ← Step 332 details
+│   ├── web-collection-management.md  ← Step 325 details
+│   ├── web-request-editor.md         ← Step 342 — read-only; inline editing deferred
+│   ├── web-request-execution.md      ← Step 327 details
+│   ├── web-environment-management.md ← Step 328 details
+│   ├── web-request-history.md        ← Step 329 details
+│   ├── web-collection-analytics.md   ← Step 330 details
+│   ├── web-realtime-collaboration.md ← Step 331 details
+│   ├── web-notifications.md          ← Step 332 details
 │   ├── web-settings.md               ← Step 333 details
 │   ├── web-global-search.md          ← Step 334 details
+│   ├── web-command-palette.md        ← Step 342 — Cmd+K only; no command palette
 │   ├── web-error-handling.md         ← Step 336 details
 │   ├── web-responsive-design.md      ← Step 337 details
-│   ├── web-application-audit.md
-│   └── web-architecture-review.md
+│   ├── web-security-review.md        ← Step 338 details
+│   ├── web-performance-optimization.md ← Step 339 details
+│   ├── web-accessibility-review.md   ← Step 340 details
+│   ├── web-integration-review.md     ← Step 341 details
+│   └── web-known-limitations.md      ← Step 342 — deferred items and release blockers
 └── desktop/
     ├── desktop-feature-completion.md
     └── desktop-known-limitations.md

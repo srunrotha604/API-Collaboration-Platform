@@ -17,7 +17,6 @@ import {
   tokenManager,
   initializeWebSession,
   clearWebSession,
-  getStoredRefreshToken,
 } from "@/lib/api";
 
 interface AuthContextValue {
@@ -83,14 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
-    // Revoke the server session before clearing local state.
-    const refreshToken = getStoredRefreshToken();
-    if (refreshToken) {
-      try {
-        await api.authService.logout({ refreshToken });
-      } catch {
-        // Always clear local state even if the server call fails.
-      }
+    try {
+      // No token body needed — the server reads the refresh token from the
+      // HttpOnly cookie and clears it in the response Set-Cookie header.
+      await api.authService.logout();
+    } catch {
+      // Always clear local state even if the server call fails.
     }
 
     authSession.clearSession();

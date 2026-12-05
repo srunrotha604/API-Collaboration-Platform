@@ -1,14 +1,29 @@
+using ApiHub.Api.Configuration;
 using ApiHub.Api.Data;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace ApiHub.Api.Modules.Identity.Endpoints;
 
 public static class IdentityEndpoints
 {
+    private const string RefreshTokenCookie = "apihub_rt";
+    // Scope the cookie to auth endpoints only — reduces the surface area exposed to the server.
+    private const string RefreshTokenCookiePath = "/api/v1/auth";
+
+    private static CookieOptions BuildRefreshCookieOptions(bool isProduction, TimeSpan maxAge) =>
+        new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = isProduction,       // HTTPS-only in production; relaxed for HTTP dev
+            SameSite = SameSiteMode.Strict, // Prevents CSRF — cookie not sent on cross-site requests
+            Path = RefreshTokenCookiePath,
+            MaxAge = maxAge
+        };
+
     public static IEndpointRouteBuilder MapIdentityEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
@@ -17,7 +32,10 @@ public static class IdentityEndpoints
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             TokenService tokenService,
-            RefreshTokenService refreshTokenService) =>
+            RefreshTokenService refreshTokenService,
+            IOptions<JwtSettings> jwtOptions,
+            IWebHostEnvironment env,
+            HttpContext httpContext) =>
         {
             if (string.IsNullOrWhiteSpace(request.Email) ||
                 string.IsNullOrWhiteSpace(request.Password))
@@ -43,20 +61,27 @@ public static class IdentityEndpoints
                     statusCode: StatusCodes.Status401Unauthorized,
                     title: "Invalid credentials.");
 
+            var jwt = jwtOptions.Value;
             var accessToken = await tokenService.GenerateTokenAsync(user);
             var generatedRefreshToken = await refreshTokenService.CreateAsync(user.Id);
-            var expirationMinutes = 15;
+
+            // Set refresh token as HttpOnly cookie — browser cannot read it via JavaScript.
+            httpContext.Response.Cookies.Append(
+                RefreshTokenCookie,
+                generatedRefreshToken.RawToken,
+                BuildRefreshCookieOptions(env.IsProduction(), TimeSpan.FromDays(jwt.RefreshExpiryDays)));
 
             return Results.Ok(new LoginResponse(
                 accessToken,
-                generatedRefreshToken.RawToken,
+                generatedRefreshToken.RawToken, // also in body for desktop keychain
                 "Bearer",
-                expirationMinutes * 60));
+                jwt.ExpiryMinutes * 60));
         })
         .WithName("LoginUser")
         .WithSummary("Login and obtain access + refresh tokens")
-        .WithDescription("Authenticates the user and returns a 15-minute access token and a 7-day refresh token.")
+        .WithDescription("Authenticates the user and returns a short-lived access token. The refresh token is set in an HttpOnly cookie (web) and also returned in the response body (desktop).")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-login")
         .Produces<LoginResponse>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status429TooManyRequests)
@@ -129,21 +154,33 @@ public static class IdentityEndpoints
         .WithSummary("Register a new APIHub account")
         .WithDescription("Creates a new user account. Password must be 8+ chars with upper, lower, digit, and special character. In Development the response includes a confirmationToken for testing.")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-register")
         .Produces(StatusCodes.Status201Created)
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status400BadRequest);
 
         endpoints.MapPost("/auth/refresh", async (
-            RefreshRequest request,
+            RefreshRequest? request,
             AppDbContext db,
             UserManager<ApplicationUser> userManager,
             TokenService tokenService,
-            RefreshTokenService refreshTokenService) =>
+            RefreshTokenService refreshTokenService,
+            IOptions<JwtSettings> jwtOptions,
+            IWebHostEnvironment env,
+            HttpContext httpContext) =>
         {
-            if (string.IsNullOrWhiteSpace(request.RefreshToken))
-                return Results.BadRequest(new { message = "Refresh token is required." });
+            // Cookie takes precedence (web browser — shared across tabs).
+            // Fall back to request body (desktop — token from OS keychain).
+            var cookieToken = httpContext.Request.Cookies[RefreshTokenCookie];
+            var bodyToken   = request?.RefreshToken;
+            var rawToken    = cookieToken ?? bodyToken;
 
-            var tokenHash = RefreshTokenService.HashToken(request.RefreshToken);
+            if (string.IsNullOrWhiteSpace(rawToken))
+                return Results.Problem(
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Refresh token is required.");
+
+            var tokenHash = RefreshTokenService.HashToken(rawToken);
             var existing = await db.RefreshTokens
                 .FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
 
@@ -154,10 +191,13 @@ public static class IdentityEndpoints
 
             if (existing.IsRevoked)
             {
-                // Reuse detected — revoke entire family to protect all sessions
+                // Reuse detected — revoke entire family and clear cookie
                 await db.RefreshTokens
                     .Where(x => x.FamilyId == existing.FamilyId && x.RevokedAt == null)
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, DateTime.UtcNow));
+
+                httpContext.Response.Cookies.Delete(RefreshTokenCookie,
+                    new CookieOptions { Path = RefreshTokenCookiePath });
 
                 return Results.Problem(
                     statusCode: StatusCodes.Status401Unauthorized,
@@ -176,35 +216,51 @@ public static class IdentityEndpoints
             existing.ReplacedByTokenId = generated.Entity.Id;
             await db.SaveChangesAsync();
 
+            var jwt = jwtOptions.Value;
             var accessToken = await tokenService.GenerateTokenAsync(user);
-            var expirationMinutes = 15;
+
+            // Rotate cookie with the new refresh token
+            httpContext.Response.Cookies.Append(
+                RefreshTokenCookie,
+                generated.RawToken,
+                BuildRefreshCookieOptions(env.IsProduction(), TimeSpan.FromDays(jwt.RefreshExpiryDays)));
 
             return Results.Ok(new LoginResponse(
                 accessToken,
                 generated.RawToken,
                 "Bearer",
-                expirationMinutes * 60));
+                jwt.ExpiryMinutes * 60));
         })
         .WithName("RefreshToken")
         .WithSummary("Rotate refresh token and issue new access token")
-        .WithDescription("Exchanges a valid refresh token for a new access token and rotated refresh token. Reused tokens trigger full family revocation.")
+        .WithDescription("Exchanges a valid refresh token (from cookie or body) for a new access token and rotated refresh token. Reused tokens trigger full family revocation.")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-refresh")
         .Produces<LoginResponse>()
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status400BadRequest);
 
         endpoints.MapPost("/auth/logout", async (
-            RefreshRequest request,
-            AppDbContext db) =>
+            RefreshRequest? request,
+            AppDbContext db,
+            HttpContext httpContext) =>
         {
-            if (string.IsNullOrWhiteSpace(request.RefreshToken))
-                return Results.BadRequest(new { message = "Refresh token is required." });
+            // Cookie takes precedence; fall back to body (desktop)
+            var cookieToken = httpContext.Request.Cookies[RefreshTokenCookie];
+            var bodyToken   = request?.RefreshToken;
+            var rawToken    = cookieToken ?? bodyToken;
 
-            var tokenHash = RefreshTokenService.HashToken(request.RefreshToken);
+            // Always clear the cookie on logout regardless of whether the token is valid
+            httpContext.Response.Cookies.Delete(RefreshTokenCookie,
+                new CookieOptions { Path = RefreshTokenCookiePath });
+
+            if (string.IsNullOrWhiteSpace(rawToken))
+                return Results.NoContent();
+
+            var tokenHash = RefreshTokenService.HashToken(rawToken);
             var token = await db.RefreshTokens
                 .FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
 
-            // Return the same response whether the token exists or not.
             if (token is null)
                 return Results.NoContent();
 
@@ -218,7 +274,7 @@ public static class IdentityEndpoints
         })
         .WithName("LogoutUser")
         .WithSummary("Revoke the current session's refresh-token family")
-        .WithDescription("Revokes all active refresh tokens in the session family identified by the supplied token. Does not require a valid access token.")
+        .WithDescription("Revokes all active refresh tokens in the session family. Clears the HttpOnly refresh-token cookie. Does not require a valid access token.")
         .WithTags("Auth")
         .Produces(StatusCodes.Status204NoContent)
         .Produces(StatusCodes.Status400BadRequest);
@@ -255,6 +311,7 @@ public static class IdentityEndpoints
         .WithSummary("Confirm email address")
         .WithDescription("Verifies the email confirmation token generated during registration. Must be completed before login is allowed.")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-confirm-email")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status400BadRequest);
 
@@ -295,6 +352,7 @@ public static class IdentityEndpoints
         .WithSummary("Request a password reset token")
         .WithDescription("Generates a password-reset token. In Development the token is returned directly. In production a reset email will be sent instead.")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-forgot-password")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status400BadRequest);
 
@@ -341,6 +399,7 @@ public static class IdentityEndpoints
         .WithSummary("Reset password using a reset token")
         .WithDescription("Validates the reset token, updates the password, and revokes all active refresh token sessions.")
         .WithTags("Auth")
+        .RequireRateLimiting("auth-reset-password")
         .Produces(StatusCodes.Status200OK)
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status400BadRequest);

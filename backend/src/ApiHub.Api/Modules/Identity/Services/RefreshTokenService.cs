@@ -1,13 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
+using ApiHub.Api.Configuration;
 using ApiHub.Api.Data;
 using ApiHub.Api.Modules.Identity.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ApiHub.Api.Modules.Identity.Services;
 
-public class RefreshTokenService(AppDbContext db)
+public class RefreshTokenService(AppDbContext db, IOptions<JwtSettings> jwtOptions)
 {
+    private readonly JwtSettings _jwt = jwtOptions.Value;
     public static string GenerateToken()
     {
         var randomBytes = RandomNumberGenerator.GetBytes(64);
@@ -39,7 +42,7 @@ public class RefreshTokenService(AppDbContext db)
             TokenHash = HashToken(rawToken),
             FamilyId = familyId ?? Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7)
+            ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshExpiryDays)
         };
 
         db.RefreshTokens.Add(refreshToken);
