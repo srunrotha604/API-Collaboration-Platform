@@ -1,4 +1,8 @@
 bin/
 obj/
+logs/
 **/.vs/
 **/*.user
+appsettings.Local.json
+appsettings.Development.json
+appsettings.Staging.json

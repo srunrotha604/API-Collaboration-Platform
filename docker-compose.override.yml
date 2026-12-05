@@ -1,6 +1,11 @@
 # Local development overrides — applied automatically by `docker compose up`.
 # Never commit real credentials here; use .env for secrets.
 services:
+  mysql:
+    # Expose MySQL to the host in dev so tools like TablePlus/DBeaver can connect.
+    ports:
+      - "127.0.0.1:3307:3306"
+
   api:
     environment:
       ASPNETCORE_ENVIRONMENT: Development

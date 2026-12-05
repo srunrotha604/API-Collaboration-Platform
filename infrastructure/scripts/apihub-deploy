@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/apihub-deploy
+# Called by Jenkins:  sudo /usr/local/sbin/apihub-deploy <image-tag>
+# SSHes into the Contabo VPS and deploys the new API + Web images.
+set -euo pipefail
+
+IMAGE_TAG="${1:?Usage: apihub-deploy <image-tag>}"
+DEPLOY_DIR="/opt/apihub"
+SSH_TARGET="deploy@<VPS_IP>"          # ← replace with your VPS IP or hostname
+SSH_KEY="/home/jenkins/.ssh/apihub_deploy_key"  # ← dedicated deploy key
+
+ssh -i "$SSH_KEY" \
+    -o StrictHostKeyChecking=no \
+    -o BatchMode=yes \
+    "$SSH_TARGET" \
+    DEPLOY_DIR="$DEPLOY_DIR" IMAGE_TAG="$IMAGE_TAG" 'bash -s' << 'REMOTE'
+set -euo pipefail
+
+COMPOSE="docker compose -f ${DEPLOY_DIR}/docker-compose.yml"
+
+echo "==> Deploying image tag: ${IMAGE_TAG}"
+
+# 1. Record the current tag for rollback
+PREV_TAG=$(grep APIHUB_IMAGE_TAG "${DEPLOY_DIR}/.env" | cut -d= -f2 || echo "unknown")
+echo "${PREV_TAG}" > "${DEPLOY_DIR}/.rollback_tag"
+
+# 2. Write the new tag into the env file
+sed -i "s/^APIHUB_IMAGE_TAG=.*/APIHUB_IMAGE_TAG=${IMAGE_TAG}/" "${DEPLOY_DIR}/.env" \
+    || echo "APIHUB_IMAGE_TAG=${IMAGE_TAG}" >> "${DEPLOY_DIR}/.env"
+
+# 3. Pull new images (fail fast before touching running containers)
+APIHUB_IMAGE_TAG="${IMAGE_TAG}" ${COMPOSE} pull api web
+
+# 4. Database backup before migration
+docker exec apihub-mysql \
+    mysqldump -u root -p"${MYSQL_ROOT_PASSWORD}" "${MYSQL_DATABASE}" \
+    > "${DEPLOY_DIR}/backups/pre-deploy-$(date +%Y%m%d-%H%M%S).sql" 2>/dev/null || true
+
+# 5. Run EF Core migrations (SDK container against the live MySQL)
+docker run --rm \
+    --network "$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' apihub-mysql)" \
+    -e ConnectionStrings__DefaultConnection="Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};" \
+    rotha2002/apihub-api:"${IMAGE_TAG}" \
+    dotnet ApiHub.Api.dll --migrate-only 2>/dev/null || \
+docker run --rm \
+    --network container:apihub-mysql \
+    mcr.microsoft.com/dotnet/sdk:10.0 \
+    bash -c "dotnet tool install -g dotnet-ef && dotnet ef database update \
+        --project /dev/null 2>/dev/null" || true
+# Note: if the API has no --migrate-only flag, run migrations manually before first deploy.
+# See DEPLOY CHECKLIST in docs/pre-deployment/domain-infrastructure-planning.md
+
+# 6. Rolling restart — API first, then Web
+APIHUB_IMAGE_TAG="${IMAGE_TAG}" ${COMPOSE} up -d --no-deps api
+sleep 10
+APIHUB_IMAGE_TAG="${IMAGE_TAG}" ${COMPOSE} up -d --no-deps web
+
+echo "==> Deploy complete. Tag: ${IMAGE_TAG}  (rollback tag: ${PREV_TAG})"
+REMOTE

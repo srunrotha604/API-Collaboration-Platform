@@ -5,8 +5,8 @@ import { migrationManager } from "../../services/storage/migration-manager.servi
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { getSharedDb } from "../../cache/cache.service";
 
-const DOCS_URL = "https://apihub.example.com/docs";
-const SUPPORT_URL = "https://apihub.example.com/support";
+const DOCS_URL = "https://apihub.chabhouy.com/docs";
+const SUPPORT_URL = "https://apihub.chabhouy.com/support";
 
 function ExternalLinkIcon() {
   return (

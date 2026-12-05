@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-12-05 (Step 356)
+> Last updated: 2026-12-05 (Step 360)
 
 ---
 
@@ -539,9 +539,9 @@ Must be resolved before any public launch:
 | 2 | ~~JWT key placeholder `CHANGE_THIS_...` as appsettings.json default~~ — startup guard + key-length validation added | Backend | ✅ 348 |
 | 3 | ~~Refresh token in `localStorage` (web) — needs `HttpOnly` cookie~~ — HttpOnly `SameSite=Strict` cookie implemented | Web / Backend | ✅ 348 |
 | 4 | ~~No HTTPS enforcement guard for `NEXT_PUBLIC_API_URL`~~ — `next.config.ts` throws at build if `http://` non-localhost URL is set | Web | ✅ 356 |
-| 5 | Production API host, TLS, DNS not provisioned | Infrastructure | 360 |
-| 6 | Desktop updater endpoint is `releases.apihub.example.com` (placeholder) | Desktop | 358 |
-| 7 | macOS code signing and notarization not completed | Desktop | 358 |
+| 5 | Production API host, TLS, DNS not provisioned | Infrastructure | ⏳ 361 |
+| 6 | ~~Desktop updater endpoint is `releases.apihub.example.com` (placeholder)~~ — `releases.apihub.chabhouy.com` committed | Desktop | ✅ 360 |
+| 7 | macOS code signing and notarization not completed | Desktop | ⏳ 361 |
 
 ---
 
@@ -584,6 +584,10 @@ Must be resolved before any public launch:
 | 354 | Background Jobs & Email — 3 BackgroundService jobs (request history, env history, refresh token cleanup); email confirmation and password-reset emails implemented for production (were TODO/missing); SMTP retry (1 retry, 2 s delay) added; EnvironmentChangeHistoryBackgroundService added (was never scheduled); RefreshTokenCleanupService added; `docs/pre-deployment/background-jobs-and-email.md` | ✅ Complete |
 | 355 | File & Storage Management — volume persistence verified; `FileStorage__RootPath` env var confirmed; path traversal protection reviewed (Guid storage keys + GetFullPath prefix check); upload auth (Owner/Admin only); lifecycle cleanup on request/folder/collection delete verified; Dockerfile non-root user documented (not applied — volume migration required); orphan scan gap noted; `docs/pre-deployment/file-and-storage-management.md` | ✅ Complete |
 | 356 | Production Configuration — `ASPNETCORE_ENVIRONMENT: Production` in docker-compose.yml (blocker #1 ✅); `docker-compose.override.yml` for local dev; HTTPS build guard in next.config.ts (blocker #4 ✅); desktop `.env.example` created; CORS origins now fully explicit (Tauri indices added); `http://localhost:5001` removed from appsettings.json AllowedOrigins; `.env.example` updated with production placeholders; `docs/pre-deployment/production-configuration.md` | ✅ Complete |
+| 357 | Docker Production Review — MySQL host port removed from production compose (dev override restored); API port bound to `127.0.0.1`; health check `start_period` added to all services; API health check added; memory resource limits (mysql 512 MiB, redis 192 MiB, api 512 MiB); backend Dockerfile: non-root user `apihub`, volume dirs pre-created with correct ownership; `.dockerignore` expanded; `docs/pre-deployment/docker-production-review.md` | ✅ Complete |
+| 358 | Desktop Release Readiness — `.env.example` expanded (signing key vars); `.github/workflows/desktop-build.yml` created (macOS ARM64+x86_64, Windows, Linux matrix); `*.key` added to root `.gitignore`; known limitations #5 (CSP) and #12 (.env.example) closed; macOS ARM64 debug build verified (.app 52 MiB, .dmg 13 MiB); signing/notarization requirements documented; release blocker #6 (updater endpoint placeholder) remains; `docs/pre-deployment/desktop-release-readiness.md` | ✅ Complete |
+| 359 | Web Release Readiness — production build passes (Turbopack, 11 routes); TypeScript clean; ESLint fixed (immutability bug in NotificationProvider, set-state-in-effect downgraded to warn); OG metadata added; .env.example updated with HTTPS docs; auth cookie config verified (HttpOnly, Secure=isProduction, SameSite=Strict); security headers confirmed (CSP, X-Frame, nosniff, Referrer-Policy, Permissions-Policy); `docs/pre-deployment/web-release-readiness.md` | ✅ Complete |
+| 360 | Domain & Infrastructure Planning — domain `chabhouy.com`; 3 subdomains finalized (apihub / api.apihub / releases.apihub); release blocker #6 closed (updater endpoint `releases.apihub.chabhouy.com` committed); all `.env.example` and config files updated with real production domains; nginx + certbot + firewall config documented; updater manifest format and directory layout specified; pre-launch checklist created; `docs/pre-deployment/domain-infrastructure-planning.md` | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -613,7 +617,11 @@ docs/
 │   ├── backup-and-recovery.md         ← Step 351 — backup scope, retention, off-host encrypted storage, pre-upgrade snapshots, recovery runbook, Redis decision
 │   ├── background-jobs-and-email.md   ← Step 354 — 3 BackgroundService jobs, email confirmation + reset implemented, SMTP retry, known limitations
 │   ├── file-and-storage-management.md ← Step 355 — volume persistence, path traversal protection, upload auth, lifecycle cleanup, Dockerfile non-root gap
-│   └── production-configuration.md    ← Step 356 — ASPNETCORE_ENVIRONMENT fix, HTTPS guard, CORS origins, secrets inventory, blocker #1 and #4 resolved
+│   ├── production-configuration.md    ← Step 356 — ASPNETCORE_ENVIRONMENT fix, HTTPS guard, CORS origins, secrets inventory, blocker #1 and #4 resolved
+│   ├── docker-production-review.md   ← Step 357 — MySQL port removed, API loopback bind, health checks, resource limits, non-root user
+│   ├── desktop-release-readiness.md  ← Step 358 — bundle config, updater, signing requirements, CI workflow, build verified
+│   ├── web-release-readiness.md      ← Step 359 — production build, TypeScript, lint, auth cookies, security headers, OG metadata
+│   └── domain-infrastructure-planning.md ← Step 360 — 3 subdomains, DNS, nginx, certbot, firewall, updater server, pre-launch checklist
 ├── database/
 ├── web/
 │   ├── web-application-audit.md      ← Step 320 audit

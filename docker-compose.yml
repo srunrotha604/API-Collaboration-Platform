@@ -9,8 +9,8 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    ports:
-      - "3307:3306"
+    # No host port mapping in production — only the api service needs MySQL.
+    # dev override in docker-compose.override.yml re-exposes port 3307.
     volumes:
       - mysql_data:/var/lib/mysql
       - ./infrastructure/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -18,13 +18,19 @@ services:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u $$MYSQL_USER -p$$MYSQL_PASSWORD"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
 
   redis:
     image: redis:7.4-alpine
     container_name: apihub-redis
     restart: unless-stopped
     env_file: .env
+    # Bound to loopback — only the api service needs Redis via Docker network.
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
@@ -40,6 +46,11 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 192m
 
   api:
     build:
@@ -66,8 +77,9 @@ services:
       Email__Username: "${EMAIL_USERNAME}"
       Email__Password: "${EMAIL_PASSWORD}"
       Email__WebAppBaseUrl: "${EMAIL_WEBAPP_BASE_URL:-http://localhost:3000}"
+    # Bound to loopback so direct access requires the reverse proxy or explicit tunnelling.
     ports:
-      - "5001:8080"
+      - "127.0.0.1:5001:8080"
     volumes:
       - apihub_request_files:/app/data/request-files
       - apihub_dataprotection:/app/data-protection-keys
@@ -76,6 +88,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health/live || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
 
 volumes:
   mysql_data:

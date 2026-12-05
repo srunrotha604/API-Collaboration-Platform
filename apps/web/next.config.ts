@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 // Build the allowed connect-src origins from the configured API base URL.
 // Both HTTP(S) and the matching WebSocket scheme are needed: SignalR opens a
@@ -48,6 +49,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  // Monorepo: trace files from the repo root so shared packages are included.
+  outputFileTracingRoot: path.join(__dirname, "../../"),
   transpilePackages: ["@apihub/ui"],
   cacheComponents: true,
   partialPrefetching: true,

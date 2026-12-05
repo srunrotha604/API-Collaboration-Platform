@@ -130,6 +130,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
+  // Use a ref so the SignalR callback can read the latest preference without
+  // re-registering the handler on every preference change.
+  const browserNotificationsEnabledRef = useRef(browserNotificationsEnabled);
+  useEffect(() => {
+    browserNotificationsEnabledRef.current = browserNotificationsEnabled;
+  }, [browserNotificationsEnabled]);
+
   // ── Real-time subscription ───────────────────────────────────────────────
 
   useEffect(() => {
@@ -164,15 +171,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     return () => {
       connection.off("WorkspaceNotificationReceived", handleNotification);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connection]);
-
-  // Use a ref so the SignalR callback can read the latest preference without
-  // re-registering the handler on every preference change.
-  const browserNotificationsEnabledRef = useRef(browserNotificationsEnabled);
-  useEffect(() => {
-    browserNotificationsEnabledRef.current = browserNotificationsEnabled;
-  }, [browserNotificationsEnabled]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
 

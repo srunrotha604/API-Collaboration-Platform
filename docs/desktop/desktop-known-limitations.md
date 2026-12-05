@@ -7,11 +7,11 @@ actually resolved. Deferred work is tracked separately at the end of each sectio
 
 ## Release Infrastructure
 
-### 1. Public updater endpoint not configured
-The update endpoint in `tauri.conf.json` is set to `https://releases.apihub.example.com/update/stable/{{target}}/{{arch}}/{{current_version}}`. This is a placeholder. No server exists at that address. OTA updates will silently fail until the endpoint is hosted and returns valid Tauri update JSON signed with the generated private key.
+### 1. Public updater endpoint not yet provisioned *(domain finalized — Step 360)*
+The update endpoint in `tauri.conf.json` is set to `https://releases.apihub.chabhouy.com/update/stable/{{target}}/{{arch}}/{{current_version}}`. The domain is now finalized but the server is not yet provisioned. OTA updates will silently fail until the endpoint is hosted and returns valid Tauri update JSON signed with the generated private key.
 
 **What is needed:**
-- Host a server that serves Tauri update manifests at the expected URL pattern.
+- Host a server (or static file host) at `releases.apihub.chabhouy.com` that serves Tauri update manifests at the expected URL pattern.
 - Sign each release artifact with `TAURI_SIGNING_PRIVATE_KEY` (the matching private key stored at `~/.tauri/apihub-signing.key`).
 - Configure `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as CI/CD secrets before any public release build.
 
@@ -45,12 +45,8 @@ The minisign private key (`~/.tauri/apihub-signing.key`) must never be committed
 
 ## Security
 
-### 5. Production CSP allows localhost origins
-`tauri.conf.json` `app.security.csp` includes `http://localhost:*` and `ws://localhost:*` in `connect-src`. These origins are needed in development but should not be present in production release builds. This was added for development convenience and was not moved to a dev-only override.
-
-**Risk:** An attacker who can get the app to load attacker-controlled content could potentially make requests to localhost services on the user's machine.
-
-**Fix required before public release:** Move `http://localhost:*` and `ws://localhost:*` to a CSP override in `tauri.dev.conf.json` only.
+### ~~5. Production CSP allows localhost origins~~ — ✅ Resolved (Step 358)
+`tauri.conf.json` production CSP uses `connect-src https: wss:` only — no localhost origins. Localhost origins (`http://localhost:*`, `ws://localhost:*`) are confined to `tauri.dev.conf.json` via the dev override loaded with `tauri:dev`. Verified with `npx tauri info` output.
 
 ---
 
@@ -102,10 +98,5 @@ When a stored refresh token is expired or revoked, `restoreDesktopSession()` sil
 
 ## Production Configuration
 
-### 12. No `.env.example` documenting required env vars
-First-time developers have no reference for the required environment variables:
-- `VITE_API_URL` — production API base URL
-- `TAURI_SIGNING_PRIVATE_KEY` — base64-encoded minisign private key for release signing
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — passphrase for the private key (empty string if none)
-
-**Fix required:** Add `.env.example` to `apps/desktop/` with these variables documented (with placeholder values, never real values).
+### ~~12. No `.env.example` documenting required env vars~~ — ✅ Resolved (Steps 356, 358)
+`apps/desktop/.env.example` added in Step 356 (`VITE_API_URL`) and expanded in Step 358 to include `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` with inline documentation.

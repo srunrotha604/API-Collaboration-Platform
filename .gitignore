@@ -36,6 +36,9 @@ yarn-error.log*
 
 # Tauri
 apps/desktop/src-tauri/target/
+# Signing keys — private keys must never be committed
+*.key
+*.key.pub
 
 # Docker
 .env

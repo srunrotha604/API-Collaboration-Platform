@@ -22,6 +22,16 @@ const notoSansKhmer = Noto_Sans_Khmer({
 export const metadata: Metadata = {
   title: "APIHub — API Collaboration Platform",
   description: "Design, test, and collaborate on APIs — all in one place. Shared collections, environments, and history for every engineer.",
+  openGraph: {
+    title: "APIHub — API Collaboration Platform",
+    description: "Design, test, and collaborate on APIs — all in one place. Shared collections, environments, and history for every engineer.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "APIHub — API Collaboration Platform",
+    description: "Design, test, and collaborate on APIs — all in one place.",
+  },
 };
 
 const themeScript = `(function(){try{var t=localStorage.getItem('apihub-theme');var dark=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.classList.toggle('light',!dark);}catch(e){}})();`;
@@ -33,7 +43,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${notoSansKhmer.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/apihub-verify
+# Called by Jenkins:  sudo /usr/local/sbin/apihub-verify <image-tag>
+set -euo pipefail
+
+IMAGE_TAG="${1:?Usage: apihub-verify <image-tag>}"
+DEPLOY_DIR="/opt/apihub"
+SSH_TARGET="deploy@<VPS_IP>"          # ← replace with your VPS IP or hostname
+SSH_KEY="/home/jenkins/.ssh/apihub_deploy_key"
+
+ssh -i "$SSH_KEY" \
+    -o StrictHostKeyChecking=no \
+    -o BatchMode=yes \
+    "$SSH_TARGET" \
+    IMAGE_TAG="$IMAGE_TAG" 'bash -s' << 'REMOTE'
+set -euo pipefail
+
+echo "==> Verifying deployment of tag: ${IMAGE_TAG}"
+
+# API health
+curl -sf http://localhost:5001/health/live \
+    && echo "  [OK] API /health/live" \
+    || { echo "  [FAIL] API health check failed"; exit 1; }
+
+# Web health
+wget -qO- http://localhost:3000/ 2>/dev/null | grep -q '<!DOCTYPE html' \
+    && echo "  [OK] Web app responding" \
+    || { echo "  [FAIL] Web app health check failed"; exit 1; }
+
+# Container status
+echo ""
+docker compose -f /opt/apihub/docker-compose.yml ps
+
+echo ""
+echo "==> Verification passed for tag: ${IMAGE_TAG}"
+REMOTE

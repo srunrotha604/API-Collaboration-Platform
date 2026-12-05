@@ -1,0 +1,121 @@
+# Production Docker Compose — used on the Contabo VPS.
+# Images are pulled from Docker Hub; nothing is built here.
+# Place this file at /opt/apihub/docker-compose.yml on the server.
+# Run with:  APIHUB_IMAGE_TAG=<git-sha> docker compose up -d
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: apihub-mysql
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u $$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: apihub-redis
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD --no-auth-warning ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+
+  api:
+    image: rotha2002/apihub-api:${APIHUB_IMAGE_TAG}
+    container_name: apihub-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};"
+      ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
+      Jwt__Key: "${JWT_KEY}"
+      Jwt__Issuer: "apihub-api"
+      Jwt__Audience: "apihub-clients"
+      AllowedOrigins__0: "https://apihub.chabhouy.com"
+      AllowedOrigins__1: "tauri://localhost"
+      AllowedOrigins__2: "https://tauri.localhost"
+      FileStorage__RootPath: /app/data/request-files
+      DataProtection__KeysPath: /app/data-protection-keys
+      Email__SenderAddress: "${EMAIL_SENDER_ADDRESS}"
+      Email__SenderDisplayName: "APIHub"
+      Email__Username: "${EMAIL_USERNAME}"
+      Email__Password: "${EMAIL_PASSWORD}"
+      Email__WebAppBaseUrl: "https://apihub.chabhouy.com"
+    ports:
+      - "127.0.0.1:5001:8080"
+    volumes:
+      - apihub_request_files:/app/data/request-files
+      - apihub_dataprotection:/app/data-protection-keys
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health/live || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  web:
+    image: rotha2002/apihub-web:${APIHUB_IMAGE_TAG}
+    container_name: apihub-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ 2>/dev/null | grep -q '<!DOCTYPE html' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+volumes:
+  mysql_data:
+  redis_data:
+  apihub_request_files:
+  apihub_dataprotection:
