@@ -49,14 +49,16 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};"
       ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
       Jwt__Key: "${JWT_KEY}"
       Jwt__Issuer: "apihub-api"
       Jwt__Audience: "apihub-clients"
-      AllowedOrigins__0: "http://localhost:3000"
-      AllowedOrigins__1: "http://localhost:1420"
+      AllowedOrigins__0: "${ALLOWED_ORIGIN_WEB:-http://localhost:3000}"
+      AllowedOrigins__1: "${ALLOWED_ORIGIN_DESKTOP:-http://localhost:1420}"
+      AllowedOrigins__2: "tauri://localhost"
+      AllowedOrigins__3: "https://tauri.localhost"
       FileStorage__RootPath: /app/data/request-files
       DataProtection__KeysPath: /app/data-protection-keys
       Email__SenderAddress: "${EMAIL_SENDER_ADDRESS}"

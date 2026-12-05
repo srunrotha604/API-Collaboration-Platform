@@ -1,0 +1,6 @@
+# Local development overrides — applied automatically by `docker compose up`.
+# Never commit real credentials here; use .env for secrets.
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development

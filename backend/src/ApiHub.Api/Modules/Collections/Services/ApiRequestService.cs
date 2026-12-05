@@ -12,7 +12,8 @@ namespace ApiHub.Api.Modules.Collections.Services;
 public sealed class ApiRequestService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
-    WorkspaceEventPublisher eventPublisher)
+    WorkspaceEventPublisher eventPublisher,
+    ApiRequestFileStorageService fileStorageService)
 {
     public async Task<ApiRequestResponse> CreateAsync(
         Guid workspaceId,
@@ -636,9 +637,15 @@ public sealed class ApiRequestService(
         var deletedRequestId = apiRequest.Id;
         var deletedFolderId = apiRequest.FolderId;
 
+        // Load storage keys before the cascade delete removes ApiRequestFiles rows.
+        var storageKeys = await fileStorageService.GetStorageKeysForRequestsAsync(
+            [deletedRequestId]);
+
         db.ApiRequests.Remove(apiRequest);
 
         await db.SaveChangesAsync();
+
+        fileStorageService.DeletePhysicalFiles(storageKeys);
 
         await eventPublisher.ApiRequestDeletedAsync(
             new ApiRequestDeletedEvent(

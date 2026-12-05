@@ -4,6 +4,19 @@ import type { NextConfig } from "next";
 // Both HTTP(S) and the matching WebSocket scheme are needed: SignalR opens a
 // WebSocket after the HTTP handshake, so both schemes must appear in connect-src.
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5072";
+
+// Reject non-HTTPS API URLs in production builds to prevent accidental plaintext deployments.
+if (
+  process.env.NODE_ENV === "production" &&
+  apiBase.startsWith("http://") &&
+  !apiBase.includes("localhost") &&
+  !apiBase.includes("127.0.0.1")
+) {
+  throw new Error(
+    `NEXT_PUBLIC_API_URL must use HTTPS in production builds. Got: ${apiBase}\n` +
+      "Set NEXT_PUBLIC_API_URL=https://your-api.example.com before running next build."
+  );
+}
 const wsBase = apiBase.replace(/^http/, "ws");
 
 // Content-Security-Policy

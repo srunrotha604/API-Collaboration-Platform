@@ -1,5 +1,6 @@
 using ApiHub.Api.Configuration;
 using ApiHub.Api.Data;
+using ApiHub.Api.Infrastructure;
 using ApiHub.Api.Modules.Identity.Models;
 using ApiHub.Api.Modules.Identity.Services;
 using Microsoft.AspNetCore.Identity;
@@ -90,7 +91,9 @@ public static class IdentityEndpoints
         endpoints.MapPost("/auth/register", async (
             RegisterRequest request,
             UserManager<ApplicationUser> userManager,
-            IWebHostEnvironment env) =>
+            IEmailService emailService,
+            IWebHostEnvironment env,
+            ILoggerFactory loggerFactory) =>
         {
             if (string.IsNullOrWhiteSpace(request.Email) ||
                 string.IsNullOrWhiteSpace(request.Password) ||
@@ -140,6 +143,25 @@ public static class IdentityEndpoints
             if (env.IsDevelopment())
             {
                 await userManager.ConfirmEmailAsync(user, confirmationToken);
+            }
+            else
+            {
+                try
+                {
+                    await emailService.SendEmailConfirmationAsync(
+                        user.Email!,
+                        user.DisplayName,
+                        confirmationToken);
+                }
+                catch (Exception ex)
+                {
+                    // Log and continue — the account is created; the user can re-request confirmation later
+                    loggerFactory
+                        .CreateLogger("IdentityEndpoints")
+                        .LogError(ex,
+                            "Failed to send confirmation email to {Email}",
+                            user.Email);
+                }
             }
 
             return Results.Created("/api/v1/auth/register", new
@@ -318,7 +340,9 @@ public static class IdentityEndpoints
         endpoints.MapPost("/auth/forgot-password", async (
             ForgotPasswordRequest request,
             UserManager<ApplicationUser> userManager,
-            IWebHostEnvironment environment) =>
+            IEmailService emailService,
+            IWebHostEnvironment environment,
+            ILoggerFactory loggerFactory) =>
         {
             if (string.IsNullOrWhiteSpace(request.Email))
                 return Results.BadRequest(new { message = "Email is required." });
@@ -342,7 +366,22 @@ public static class IdentityEndpoints
                     resetToken = token
                 });
 
-            // TODO: Send password-reset email through the email service.
+            try
+            {
+                await emailService.SendPasswordResetAsync(
+                    user.Email!,
+                    user.DisplayName,
+                    token);
+            }
+            catch (Exception ex)
+            {
+                loggerFactory
+                    .CreateLogger("IdentityEndpoints")
+                    .LogError(ex,
+                        "Failed to send password reset email to {Email}",
+                        user.Email);
+            }
+
             return Results.Ok(new
             {
                 message = "If the account exists, reset instructions will be sent."

@@ -12,7 +12,8 @@ public sealed class CollectionService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
     WorkspaceEventPublisher eventPublisher,
-    WorkspaceNotificationService notificationService)
+    WorkspaceNotificationService notificationService,
+    ApiRequestFileStorageService fileStorageService)
 {
     public async Task<CollectionResponse> CreateAsync(
         Guid workspaceId,
@@ -218,9 +219,20 @@ public sealed class CollectionService(
 
         var deletedCollectionId = collection.Id;
 
+        // Load storage keys for all requests in this collection before cascade delete.
+        var requestIds = await db.ApiRequests
+            .Where(x => x.CollectionId == collectionId)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var storageKeys = await fileStorageService.GetStorageKeysForRequestsAsync(
+            requestIds, cancellationToken);
+
         db.Collections.Remove(collection);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        fileStorageService.DeletePhysicalFiles(storageKeys);
 
         await eventPublisher.CollectionDeletedAsync(
             new CollectionDeletedEvent(workspaceId, deletedCollectionId),

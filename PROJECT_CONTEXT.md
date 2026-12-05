@@ -1,7 +1,7 @@
 # APIHub — Project Context
 
 > Read this at the start of every new session before writing any code.
-> Last updated: 2026-12-05 (Step 349)
+> Last updated: 2026-12-05 (Step 356)
 
 ---
 
@@ -535,10 +535,10 @@ Must be resolved before any public launch:
 
 | # | Blocker | Area | Step |
 |---|---|---|---|
-| 1 | `ASPNETCORE_ENVIRONMENT: Development` in docker-compose.yml | Infrastructure | 357 |
+| 1 | ~~`ASPNETCORE_ENVIRONMENT: Development` in docker-compose.yml~~ — `Production` in base file; `docker-compose.override.yml` for local dev | Infrastructure | ✅ 356 |
 | 2 | ~~JWT key placeholder `CHANGE_THIS_...` as appsettings.json default~~ — startup guard + key-length validation added | Backend | ✅ 348 |
 | 3 | ~~Refresh token in `localStorage` (web) — needs `HttpOnly` cookie~~ — HttpOnly `SameSite=Strict` cookie implemented | Web / Backend | ✅ 348 |
-| 4 | No HTTPS enforcement guard for `NEXT_PUBLIC_API_URL` | Web | 359 |
+| 4 | ~~No HTTPS enforcement guard for `NEXT_PUBLIC_API_URL`~~ — `next.config.ts` throws at build if `http://` non-localhost URL is set | Web | ✅ 356 |
 | 5 | Production API host, TLS, DNS not provisioned | Infrastructure | 360 |
 | 6 | Desktop updater endpoint is `releases.apihub.example.com` (placeholder) | Desktop | 358 |
 | 7 | macOS code signing and notarization not completed | Desktop | 358 |
@@ -579,6 +579,11 @@ Must be resolved before any public launch:
 | 347 | Redis Production Readiness — Redis 7.4 + AOF verified; `requirepass` + `maxmemory 128mb` + `allkeys-lru` added to Docker; host port bound to `127.0.0.1`; `AbortOnConnectFail=false` + timeouts + event logging added to `ConnectionMultiplexer`; full usage audit (infrastructure-ready, zero app data); SignalR/presence in-memory architecture documented; `docs/pre-deployment/redis-production-readiness.md` | ✅ Complete |
 | 348 | Authentication Security Hardening — JWT: 15 min lifetime, 30 s ClockSkew, 32-byte key guard; HttpOnly `SameSite=Strict` cookie replaces `localStorage` for web refresh tokens; cookie-first fallback preserves desktop keychain flow; `docs/pre-deployment/authentication-security.md` | ✅ Complete |
 | 349 | API Security Hardening — rate limiting (10 named policies; auth per-IP, API per-user), CORS restricted to explicit methods/headers, Kestrel 25 MiB body limit, analytics group auth defense-in-depth, MailKit upgraded to 5.0.0 (CVE fixed), 2 transitive vulns documented as low-risk; `docs/pre-deployment/api-security-hardening.md` | ✅ Complete |
+| 350 | Data Protection & Sensitive Data Security — sensitive data inventory, encryption-at-rest review (Data Protection AES-256-CBC, secret masking in API responses), logging redaction verified, transport encryption documented, orphaned-file deletion fixed (request/folder/collection delete now removes physical files), secret rotation procedures; `docs/pre-deployment/data-protection-security.md` | ✅ Complete |
+| 351 | Backup & Recovery Strategy — backup scope for all 4 Docker volumes, retention policy (7 daily / 4 weekly), off-host encrypted storage, pre-upgrade snapshot procedure, recovery runbook with RTO breakdown, Redis backup decision (deferred); `docs/pre-deployment/backup-and-recovery.md` | ✅ Complete |
+| 354 | Background Jobs & Email — 3 BackgroundService jobs (request history, env history, refresh token cleanup); email confirmation and password-reset emails implemented for production (were TODO/missing); SMTP retry (1 retry, 2 s delay) added; EnvironmentChangeHistoryBackgroundService added (was never scheduled); RefreshTokenCleanupService added; `docs/pre-deployment/background-jobs-and-email.md` | ✅ Complete |
+| 355 | File & Storage Management — volume persistence verified; `FileStorage__RootPath` env var confirmed; path traversal protection reviewed (Guid storage keys + GetFullPath prefix check); upload auth (Owner/Admin only); lifecycle cleanup on request/folder/collection delete verified; Dockerfile non-root user documented (not applied — volume migration required); orphan scan gap noted; `docs/pre-deployment/file-and-storage-management.md` | ✅ Complete |
+| 356 | Production Configuration — `ASPNETCORE_ENVIRONMENT: Production` in docker-compose.yml (blocker #1 ✅); `docker-compose.override.yml` for local dev; HTTPS build guard in next.config.ts (blocker #4 ✅); desktop `.env.example` created; CORS origins now fully explicit (Tauri indices added); `http://localhost:5001` removed from appsettings.json AllowedOrigins; `.env.example` updated with production placeholders; `docs/pre-deployment/production-configuration.md` | ✅ Complete |
 
 ### Desktop app
 | Step | Description | Status |
@@ -603,7 +608,12 @@ docs/
 │   ├── database-production-readiness.md ← Step 346 — MySQL config, EF Core resiliency, schema review, migrations, security
 │   ├── redis-production-readiness.md   ← Step 347 — Redis config, auth, ConnectionMultiplexer, usage audit, presence architecture
 │   ├── authentication-security.md     ← Step 348 — JWT signing, cookie architecture, CSRF, desktop keychain, rotation, session revocation
-│   └── api-security-hardening.md      ← Step 349 — rate limiting, CORS, body limits, auth audit, SSRF review, dep vulns
+│   ├── api-security-hardening.md      ← Step 349 — rate limiting, CORS, body limits, auth audit, SSRF review, dep vulns
+│   ├── data-protection-security.md    ← Step 350 — sensitive data inventory, encryption at rest, logging redaction, transport, file storage, rotation
+│   ├── backup-and-recovery.md         ← Step 351 — backup scope, retention, off-host encrypted storage, pre-upgrade snapshots, recovery runbook, Redis decision
+│   ├── background-jobs-and-email.md   ← Step 354 — 3 BackgroundService jobs, email confirmation + reset implemented, SMTP retry, known limitations
+│   ├── file-and-storage-management.md ← Step 355 — volume persistence, path traversal protection, upload auth, lifecycle cleanup, Dockerfile non-root gap
+│   └── production-configuration.md    ← Step 356 — ASPNETCORE_ENVIRONMENT fix, HTTPS guard, CORS origins, secrets inventory, blocker #1 and #4 resolved
 ├── database/
 ├── web/
 │   ├── web-application-audit.md      ← Step 320 audit

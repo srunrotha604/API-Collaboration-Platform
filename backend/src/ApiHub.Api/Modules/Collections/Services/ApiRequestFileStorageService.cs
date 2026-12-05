@@ -8,7 +8,8 @@ namespace ApiHub.Api.Modules.Collections.Services;
 public sealed class ApiRequestFileStorageService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    ILogger<ApiRequestFileStorageService> logger)
 {
     private const long MaxFileSize = 10 * 1024 * 1024;
 
@@ -113,6 +114,66 @@ public sealed class ApiRequestFileStorageService(
                 File.Delete(storagePath);
 
             throw;
+        }
+    }
+
+    // Loads storage keys for the given request IDs (before the DB records are removed)
+    // then deletes the physical files. Call BEFORE SaveChanges that cascades ApiRequestFiles.
+    public async Task<IReadOnlyList<string>> GetStorageKeysForRequestsAsync(
+        IEnumerable<Guid> requestIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = requestIds.ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return await db.ApiRequestFiles
+            .Where(x => ids.Contains(x.ApiRequestId))
+            .Select(x => x.StorageKey)
+            .ToListAsync(cancellationToken);
+    }
+
+    // Deletes physical files for the given storage keys. Best-effort — logs but does not throw.
+    public void DeletePhysicalFiles(IReadOnlyList<string> storageKeys)
+    {
+        if (storageKeys.Count == 0)
+            return;
+
+        var rootPath = configuration["FileStorage:RootPath"];
+
+        if (string.IsNullOrWhiteSpace(rootPath))
+        {
+            rootPath = Path.Combine(
+                AppContext.BaseDirectory,
+                "App_Data",
+                "request-files");
+        }
+
+        var storageDirectory = Path.GetFullPath(rootPath);
+
+        foreach (var key in storageKeys)
+        {
+            try
+            {
+                var storagePath = Path.GetFullPath(
+                    Path.Combine(storageDirectory, key));
+
+                if (!storagePath.StartsWith(
+                    storageDirectory + Path.DirectorySeparatorChar,
+                    StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (File.Exists(storagePath))
+                    File.Delete(storagePath);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex,
+                    "Failed to delete uploaded file with storage key {StorageKey}.",
+                    key);
+            }
         }
     }
 }

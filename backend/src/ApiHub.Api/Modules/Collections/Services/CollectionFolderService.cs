@@ -11,7 +11,8 @@ namespace ApiHub.Api.Modules.Collections.Services;
 public sealed class CollectionFolderService(
     AppDbContext db,
     WorkspaceAuthorizationService authorizationService,
-    WorkspaceEventPublisher eventPublisher)
+    WorkspaceEventPublisher eventPublisher,
+    ApiRequestFileStorageService fileStorageService)
 {
     public async Task<CollectionFolderResponse> CreateAsync(
         Guid workspaceId,
@@ -419,9 +420,21 @@ public sealed class CollectionFolderService(
             .Append(folder.Id)
             .ToList();
 
+        // Collect request IDs that will be cascade-deleted with the folders so we
+        // can remove their physical files after the DB records are gone.
+        var requestIdsInFolders = await db.ApiRequests
+            .Where(x => deletedFolderIds.Contains(x.FolderId!.Value))
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var storageKeys = await fileStorageService.GetStorageKeysForRequestsAsync(
+            requestIdsInFolders, cancellationToken);
+
         db.CollectionFolders.RemoveRange(foldersToDelete);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        fileStorageService.DeletePhysicalFiles(storageKeys);
 
         await eventPublisher.FolderDeletedAsync(
             new FolderDeletedEvent(

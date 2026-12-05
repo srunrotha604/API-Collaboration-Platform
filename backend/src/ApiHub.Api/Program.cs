@@ -405,6 +405,8 @@ try
     builder.Services.AddScoped<EnvironmentResolutionPreviewService>();
     builder.Services.AddScoped<EnvironmentExecutionValidationService>();
     builder.Services.AddHostedService<RequestHistoryCleanupService>();
+    builder.Services.AddHostedService<EnvironmentChangeHistoryBackgroundService>();
+    builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
     builder.Services.AddOpenApi();
     builder.Services.AddProblemDetails();
