@@ -2,9 +2,10 @@ pipeline {
     agent any
 
     environment {
-        API_IMAGE = 'rotha2002/apihub-api'
-        WEB_IMAGE = 'rotha2002/apihub-web'
-        IMAGE_TAG = "${env.GIT_COMMIT}"
+        API_IMAGE   = 'rotha2002/apihub-api'
+        WEB_IMAGE   = 'rotha2002/apihub-web'
+        IMAGE_TAG   = "${env.GIT_COMMIT}"
+        DEPLOY_PATH = '/var/jenkins_home/deploy/apihub'
     }
 
     stages {
