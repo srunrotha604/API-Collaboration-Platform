@@ -41,9 +41,8 @@ pipeline {
                         -w "$WORKSPACE" \
                         --network "$NETWORK" \
                         -e NEXT_PUBLIC_API_URL=http://localhost:5072 \
-                        -e NODE_ENV=production \
                         node:22-alpine \
-                        sh -c "npm ci && npm run build --workspace=@apihub/web"
+                        sh -c "npm ci && NODE_ENV=production npm run build --workspace=@apihub/web"
                 '''
             }
         }
