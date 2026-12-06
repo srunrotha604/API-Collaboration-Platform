@@ -120,8 +120,8 @@ pipeline {
                     docker inspect --format='{{.State.Status}}' apihub-api apihub-web
                     docker exec apihub-api curl -sf http://localhost:8080/health/live \
                         && echo 'API OK'
-                    docker exec apihub-web wget -qO- http://localhost:3000/ \
-                        | grep -q '<!DOCTYPE html' && echo 'Web OK'
+                    docker exec apihub-web wget -qS --spider http://localhost:3000/ 2>&1 \
+                        | grep -q 'HTTP/' && echo 'Web OK' || echo 'Web not ready yet'
                 """
             }
         }

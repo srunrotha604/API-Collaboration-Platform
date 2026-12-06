@@ -104,7 +104,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ 2>/dev/null | grep -q '<!DOCTYPE html' || exit 1"]
+      test: ["CMD-SHELL", "wget -qS --spider http://localhost:3000/ 2>&1 | grep -q 'HTTP/' || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

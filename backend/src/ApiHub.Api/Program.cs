@@ -665,6 +665,13 @@ try
     .WithDescription("Checks MySQL and Redis connectivity. Returns 200 when the API is ready to serve traffic.")
     .WithTags("Health");
 
+    // Apply any pending EF Core migrations before accepting traffic.
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+    }
+
     app.Run();
 }
 catch (Exception ex) when (ex is not HostAbortedException)

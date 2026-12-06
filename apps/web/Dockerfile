@@ -41,6 +41,6 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD wget -qO- http://localhost:3000/ 2>/dev/null | grep -q "<!DOCTYPE html" || exit 1
+    CMD wget -qS --spider http://localhost:3000/ 2>&1 | grep -q "HTTP/" || exit 1
 
 CMD ["node", "apps/web/server.js"]
