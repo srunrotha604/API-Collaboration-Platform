@@ -116,7 +116,8 @@ pipeline {
         stage('Verify') {
             steps {
                 sh """
-                    sleep 15
+                    sleep 30
+                    docker inspect --format='{{.State.Status}}' apihub-api apihub-web
                     docker exec apihub-api curl -sf http://localhost:8080/health/live \
                         && echo 'API OK'
                     docker exec apihub-web wget -qO- http://localhost:3000/ \
