@@ -58,7 +58,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
+        // require.resolve gives an absolute path so Turbopack's worker doesn't
+        // need to traverse node_modules directories itself — necessary in a
+        // monorepo where the package lives in the workspace root node_modules.
+        loaders: [require.resolve("@tailwindcss/turbopack")],
         as: "*.css",
       },
     },
