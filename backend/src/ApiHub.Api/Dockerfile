@@ -11,7 +11,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
 WORKDIR /app
 
 # Create a non-root user for the application process.
-RUN adduser --disabled-password --gecos '' apihub
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin apihub
 
 # Copy published output and assign ownership before switching user.
 COPY --from=build --chown=apihub:apihub /app/publish .
