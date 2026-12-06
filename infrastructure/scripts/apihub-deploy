@@ -6,7 +6,7 @@ set -euo pipefail
 
 IMAGE_TAG="${1:?Usage: apihub-deploy <image-tag>}"
 DEPLOY_DIR="/opt/apihub"
-SSH_TARGET="deploy@<VPS_IP>"          # ← replace with your VPS IP or hostname
+SSH_TARGET="deploy@vmi3482934.contaboserver.net"
 SSH_KEY="/home/jenkins/.ssh/apihub_deploy_key"  # ← dedicated deploy key
 
 ssh -i "$SSH_KEY" \

@@ -89,16 +89,30 @@ pipeline {
         }
 
         stage('Deploy') {
+            when {
+                branch 'main'
+            }
             steps {
-                script {
-                    if (env.BRANCH_NAME == 'main') {
-                        sh """
-                            sudo /usr/local/sbin/apihub-deploy ${IMAGE_TAG}
-                        """
-                    } else {
-                        echo "No deployment for branch: ${env.BRANCH_NAME}"
-                    }
-                }
+                sh """
+                    set -e
+                    mkdir -p \${DEPLOY_PATH}
+
+                    # Always sync compose file from repo
+                    cp docker-compose.prod.yml \${DEPLOY_PATH}/docker-compose.yml
+
+                    # Stamp the new image tag into the env file
+                    sed -i 's|^APIHUB_IMAGE_TAG=.*|APIHUB_IMAGE_TAG=${IMAGE_TAG}|' \${DEPLOY_PATH}/.env
+
+                    COMPOSE="docker compose -f \${DEPLOY_PATH}/docker-compose.yml --env-file \${DEPLOY_PATH}/.env"
+
+                    # Pull new images (fail fast before touching running containers)
+                    APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE pull api web
+
+                    # Rolling restart: API first, then Web
+                    APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE up -d --no-deps --remove-orphans api
+                    sleep 15
+                    APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE up -d --no-deps web
+                """
             }
         }
 
@@ -108,7 +122,11 @@ pipeline {
             }
             steps {
                 sh """
-                    sudo /usr/local/sbin/apihub-verify ${IMAGE_TAG}
+                    sleep 15
+                    docker exec apihub-api curl -sf http://localhost:8080/health/live \
+                        && echo 'API OK'
+                    docker exec apihub-web wget -qO- http://localhost:3000/ \
+                        | grep -q '<!DOCTYPE html' && echo 'Web OK'
                 """
             }
         }
