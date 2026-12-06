@@ -666,8 +666,10 @@ try
     .WithTags("Health");
 
     // Apply any pending EF Core migrations before accepting traffic.
-    await using (var scope = app.Services.CreateAsyncScope())
+    // Skipped in Development so integration tests (SQLite in-memory) are unaffected.
+    if (app.Environment.IsProduction())
     {
+        await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
     }
