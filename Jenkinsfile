@@ -20,6 +20,8 @@ pipeline {
                         -w "$WORKSPACE" \
                         -v nuget-cache:/root/.nuget/packages \
                         --network "$NETWORK" \
+                        -e Jwt__Key=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+                        -e ASPNETCORE_ENVIRONMENT=Development \
                         mcr.microsoft.com/dotnet/sdk:10.0 \
                         dotnet test backend/tests/ApiHub.Tests/ApiHub.Tests.csproj \
                             --configuration Release \
