@@ -105,7 +105,11 @@ pipeline {
                     # Pull new images (fail fast before touching running containers)
                     APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE pull api web
 
-                    # Rolling restart: API first, then Web
+                    # Ensure infrastructure is running (idempotent — no-op if already up)
+                    APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE up -d mysql redis
+                    sleep 15
+
+                    # Rolling restart: API first (runs migrations on startup), then Web
                     APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE up -d --no-deps --remove-orphans api
                     sleep 15
                     APIHUB_IMAGE_TAG=${IMAGE_TAG} \$COMPOSE up -d --no-deps web
@@ -118,7 +122,7 @@ pipeline {
                 sh """
                     sleep 30
                     docker inspect --format='{{.State.Status}}' apihub-api apihub-web
-                    docker exec apihub-api curl -sf http://localhost:8080/health/live \
+                    docker exec apihub-api curl -sf http://localhost:8080/health/ready \
                         && echo 'API OK'
                     docker exec apihub-web wget -qS --spider http://localhost:3000/ 2>&1 \
                         | grep -q 'HTTP/' && echo 'Web OK' || echo 'Web not ready yet'
