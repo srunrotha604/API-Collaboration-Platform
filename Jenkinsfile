@@ -89,9 +89,6 @@ pipeline {
         }
 
         stage('Deploy') {
-            when {
-                expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' }
-            }
             steps {
                 sh """
                     set -e
@@ -117,9 +114,6 @@ pipeline {
         }
 
         stage('Verify') {
-            when {
-                expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' }
-            }
             steps {
                 sh """
                     sleep 15
