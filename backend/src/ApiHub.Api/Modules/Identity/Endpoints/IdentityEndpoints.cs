@@ -139,29 +139,36 @@ public static class IdentityEndpoints
             var confirmationToken =
                 await userManager.GenerateEmailConfirmationTokenAsync(user);
 
-            // In Development, auto-confirm so testers can login and accept invitations immediately
+            // In Development, auto-confirm and return the token so integration tests can call
+            // /confirm-email directly without needing a real SMTP server.
             if (env.IsDevelopment())
             {
                 await userManager.ConfirmEmailAsync(user, confirmationToken);
+                return Results.Created("/api/v1/auth/register", new
+                {
+                    userId            = user.Id,
+                    email             = user.Email,
+                    displayName       = user.DisplayName,
+                    createdAt         = user.CreatedAt,
+                    confirmationToken,
+                });
             }
-            else
+
+            try
             {
-                try
-                {
-                    await emailService.SendEmailConfirmationAsync(
-                        user.Email!,
-                        user.DisplayName,
-                        confirmationToken);
-                }
-                catch (Exception ex)
-                {
-                    // Log and continue — the account is created; the user can re-request confirmation later
-                    loggerFactory
-                        .CreateLogger("IdentityEndpoints")
-                        .LogError(ex,
-                            "Failed to send confirmation email to {Email}",
-                            user.Email);
-                }
+                await emailService.SendEmailConfirmationAsync(
+                    user.Email!,
+                    user.DisplayName,
+                    confirmationToken);
+            }
+            catch (Exception ex)
+            {
+                // Log and continue — the account is created; the user can re-request confirmation later
+                loggerFactory
+                    .CreateLogger("IdentityEndpoints")
+                    .LogError(ex,
+                        "Failed to send confirmation email to {Email}",
+                        user.Email);
             }
 
             return Results.Created("/api/v1/auth/register", new

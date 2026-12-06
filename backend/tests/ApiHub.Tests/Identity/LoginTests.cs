@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ApiHub.Api.Modules.Identity.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ApiHub.Tests.Identity;
 
@@ -74,13 +77,21 @@ public class LoginTests(CustomWebApplicationFactory factory)
     [Fact]
     public async Task Login_WithUnconfirmedEmail_ReturnsUnauthorized()
     {
-        var client = factory.CreateClient();
+        // The register endpoint auto-confirms email in Development, so we bypass it
+        // and create an unconfirmed user directly via UserManager.
         const string email = "unconfirmed@example.com";
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email    = email,
+            DisplayName = "Unconfirmed User",
+            EmailConfirmed = false,
+        };
+        await userManager.CreateAsync(user, Password);
 
-        await client.PostAsJsonAsync(
-            "/api/v1/auth/register",
-            new { email, password = Password, displayName = "Unconfirmed User" });
-
+        var client = factory.CreateClient();
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new { email, password = Password });
