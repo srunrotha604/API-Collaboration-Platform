@@ -90,7 +90,7 @@ pipeline {
 
         stage('Deploy') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' }
             }
             steps {
                 sh """
@@ -118,7 +118,7 @@ pipeline {
 
         stage('Verify') {
             when {
-                branch 'main'
+                expression { env.GIT_BRANCH == 'origin/main' || env.BRANCH_NAME == 'main' }
             }
             steps {
                 sh """
