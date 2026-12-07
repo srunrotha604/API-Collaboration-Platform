@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { applyTheme } from "../../lib/theme-manager";
+import { loadSettings } from "../../settings/settings.storage";
 import "./LandingPage.css";
 
 interface LandingPageProps {
@@ -153,6 +156,11 @@ const STEPS = [
 
 /* ── Main component ────────────────────────────────────────── */
 export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
+  useEffect(() => {
+    applyTheme("light");
+    return () => applyTheme(loadSettings().appearance.theme);
+  }, []);
+
   return (
     <div className="lp">
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ForceLightTheme } from "@/components/util/ForceLightTheme";
 
 /* ── Inline SVG icons ──────────────────────────────────────── */
 function LogoIcon({ size = 20 }: { size?: number }) {
@@ -158,6 +159,7 @@ const STEPS = [
 export default function HomePage() {
   return (
     <div>
+      <ForceLightTheme />
 
       {/* NAV */}
       <nav className="lp-nav">
