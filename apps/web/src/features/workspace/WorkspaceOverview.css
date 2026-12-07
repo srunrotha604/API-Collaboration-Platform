@@ -35,7 +35,7 @@
 .workspace-empty__cta:hover { background: #4f46e5; }
 
 /* ── Overview ──────────────────────────────────────────────── */
-.workspace-overview { display: flex; flex-direction: column; gap: 32px; max-width: 900px; }
+.workspace-overview { display: flex; flex-direction: column; gap: 32px; max-width: 900px; padding-top: 16px; padding-left:16px }
 
 .workspace-overview__header {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;

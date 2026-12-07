@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { useRealtime } from "@/providers/RealtimeProvider";
+import { useWebSettings } from "@/providers/WebSettingsProvider";
 import { ConnectionStatusDot } from "@/components/sync/ConnectionStatusBar";
 import { NotificationBell } from "@/features/notifications/NotificationPanel";
 import { AppSettingsModal } from "@/features/app-settings/AppSettingsModal";
@@ -43,6 +44,7 @@ export function WebHeader() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+  const { updateSettings } = useWebSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { onlineUsers } = useRealtime();
 
@@ -93,7 +95,11 @@ export function WebHeader() {
         <button
           type="button"
           className="apihub-header__theme-toggle"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          onClick={() => {
+            const next = resolvedTheme === "dark" ? "light" : "dark";
+            setTheme(next);
+            updateSettings({ appearance: { theme: next } });
+          }}
           aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         >
           {resolvedTheme === "dark" ? <SunIcon /> : <MoonIcon />}

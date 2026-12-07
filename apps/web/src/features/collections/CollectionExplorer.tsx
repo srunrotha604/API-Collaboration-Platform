@@ -873,12 +873,14 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
         )
       : reqs;
     return visible.map((r) => (
-      <button
+      <div
         key={r.id}
-        type="button"
+        role="button"
+        tabIndex={0}
         className={`ce-req${selected?.request.id === r.id ? " ce-req--active" : ""}`}
         style={{ paddingLeft: 20 + depth * 16 }}
         onClick={() => selectRequest(r, colId, colName)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") selectRequest(r, colId, colName); }}
       >
         <MethodBadge method={r.method} />
         <span className="ce-req__name">{r.name}</span>
@@ -892,7 +894,7 @@ export function CollectionExplorer({ workspaceId }: { workspaceId: string }) {
             <TrashIcon />
           </button>
         </span>
-      </button>
+      </div>
     ));
   }
 

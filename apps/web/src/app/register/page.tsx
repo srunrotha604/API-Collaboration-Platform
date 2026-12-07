@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { RegisterForm, AuthNavigation } from "@apihub/ui";
+import { RegisterForm } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
 
@@ -30,13 +30,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <>
-      <RegisterForm onSubmit={handleRegister} />
-
-      <AuthNavigation
-        currentPage="register"
-        onNavigate={(page) => router.push(`/${page}`)}
-      />
-    </>
+    <RegisterForm
+      onSubmit={handleRegister}
+      onSignIn={() => router.push("/login")}
+    />
   );
 }

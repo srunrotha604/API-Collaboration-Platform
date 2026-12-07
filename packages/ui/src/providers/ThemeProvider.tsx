@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -35,6 +36,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setResolvedTheme(resolved);
       document.documentElement.classList.toggle("dark", resolved === "dark");
       document.documentElement.classList.toggle("light", resolved === "light");
+      document.documentElement.dataset.theme = resolved;
     };
 
     apply(theme);
@@ -46,10 +48,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", handler);
   }, [theme]);
 
-  const setTheme = (next: Theme) => {
+  const setTheme = useCallback((next: Theme) => {
     localStorage.setItem("apihub-theme", next);
     setThemeState(next);
-  };
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>

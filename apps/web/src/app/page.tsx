@@ -170,9 +170,9 @@ export default function HomePage() {
           </Link>
 
           <div className="lp-nav__links">
-            <span>Features</span>
-            <span>Team</span>
-            <span>Docs</span>
+            <a href="#features">Features</a>
+            <a href="#team">Team</a>
+            <a href="#docs">Docs</a>
           </div>
 
           <div className="lp-nav__actions">
@@ -226,7 +226,7 @@ export default function HomePage() {
       </section>
 
       {/* FEATURES */}
-      <section className="lp-features">
+      <section id="features" className="lp-features">
         <div className="lp-container">
           <div className="text-center mb-14">
             <p className="lp-section-eyebrow">Platform features</p>
@@ -251,7 +251,7 @@ export default function HomePage() {
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="lp-how">
+      <section id="team" className="lp-how">
         <div className="lp-container">
           <div className="text-center mb-14">
             <p className="lp-section-eyebrow">How it works</p>
@@ -266,6 +266,33 @@ export default function HomePage() {
                 <p className="lp-step-desc">{s.desc}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* DOCS */}
+      <section id="docs" className="lp-docs">
+        <div className="lp-container">
+          <div className="text-center mb-10">
+            <p className="lp-section-eyebrow">Documentation</p>
+            <h2 className="lp-section-h2">Get up to speed fast</h2>
+            <p className="lp-section-sub">
+              Everything you need to integrate, automate, and extend APIHub for your team.
+            </p>
+          </div>
+          <div className="lp-docs-grid">
+            <div className="lp-doc-card">
+              <h3 className="lp-doc-card__title">Quick Start</h3>
+              <p className="lp-doc-card__desc">Create a workspace, build your first collection, and send your first request in under five minutes.</p>
+            </div>
+            <div className="lp-doc-card">
+              <h3 className="lp-doc-card__title">Environments &amp; Variables</h3>
+              <p className="lp-doc-card__desc">Learn how to scope variables across dev, staging, and production environments without duplicating requests.</p>
+            </div>
+            <div className="lp-doc-card">
+              <h3 className="lp-doc-card__title">Team &amp; Permissions</h3>
+              <p className="lp-doc-card__desc">Invite collaborators, manage workspace roles, and control who can edit, view, or share collections.</p>
+            </div>
           </div>
         </div>
       </section>

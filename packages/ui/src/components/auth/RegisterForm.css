@@ -1,0 +1,458 @@
+/* ── Root layout ─────────────────────────────────────────── */
+.reg-root {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  align-items: stretch;
+}
+
+/* ── Left panel ──────────────────────────────────────────── */
+.reg-left {
+  background: #eef0f6;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.reg-left__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 32px;
+}
+
+.reg-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #1e293b;
+  text-decoration: none;
+}
+
+.reg-brand__icon {
+  width: 32px;
+  height: 32px;
+  background: #4f46e5;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.reg-signin-hint {
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+.reg-signin-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #4f46e5;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.reg-signin-link:hover { text-decoration: underline; }
+
+.reg-left__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 48px 60px;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.reg-heading {
+  margin: 0 0 8px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+}
+
+.reg-sub {
+  margin: 0 0 28px;
+  font-size: 14.5px;
+  color: #64748b;
+}
+
+/* Google button */
+.reg-google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  background: #fff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.reg-google-btn:hover {
+  border-color: #9ca3af;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+/* Divider */
+.reg-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.reg-divider::before,
+.reg-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #d1d5db;
+}
+
+/* Form */
+.reg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reg-field label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.reg-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reg-char-count {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.reg-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  color: #0f172a;
+  background: #fff;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  box-sizing: border-box;
+}
+
+.reg-field input:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.12);
+}
+
+.reg-field input::placeholder { color: #9ca3af; }
+
+.reg-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.reg-input-wrap .reg-input-icon {
+  position: absolute;
+  left: 11px;
+  color: #9ca3af;
+  pointer-events: none;
+  display: flex;
+}
+
+.reg-input-wrap input {
+  padding-left: 36px !important;
+}
+
+.reg-input-wrap input.reg-has-toggle {
+  padding-right: 40px !important;
+}
+
+.reg-eye-btn {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+}
+
+.reg-eye-btn:hover { color: #64748b; }
+
+.reg-hint {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* Password strength */
+.reg-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.reg-strength__bars {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+
+.reg-strength__bar {
+  height: 3px;
+  flex: 1;
+  border-radius: 99px;
+  background: #e2e8f0;
+  transition: background 0.25s;
+}
+
+.reg-strength__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* Error */
+.reg-error {
+  font-size: 13px;
+  color: #ef4444;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  padding: 10px 12px;
+  margin: 0;
+}
+
+/* Submit */
+.reg-submit {
+  width: 100%;
+  padding: 12px 16px;
+  background: #312e81;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+  margin-top: 4px;
+}
+
+.reg-submit:hover:not(:disabled) { background: #3730a3; }
+.reg-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Right panel ─────────────────────────────────────────── */
+.reg-right {
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+  border-left: 1px solid #e2e8f0;
+  min-height: 100vh;
+}
+
+.reg-preview {
+  width: 100%;
+  max-width: 420px;
+}
+
+.reg-preview__eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #4f46e5;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.reg-preview__heading {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 20px;
+  line-height: 1.25;
+}
+
+/* Terminal card */
+.reg-terminal {
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+
+.reg-terminal__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.reg-terminal__path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+}
+
+.reg-terminal__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.reg-terminal__badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  border-radius: 5px;
+  padding: 2px 8px;
+  letter-spacing: 0.02em;
+}
+
+.reg-terminal__tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 14px;
+}
+
+.reg-terminal__tab {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #9ca3af;
+  cursor: default;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.reg-terminal__tab--active {
+  color: #4f46e5;
+  border-bottom-color: #4f46e5;
+  font-weight: 600;
+}
+
+.reg-terminal__code {
+  padding: 14px 16px;
+  font-family: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  background: #f8fafc;
+  color: #374151;
+  margin: 0;
+  overflow-x: auto;
+}
+
+.reg-code-method { color: #059669; font-weight: 700; }
+.reg-code-url    { color: #374151; }
+.reg-code-key    { color: #7c3aed; }
+.reg-code-str    { color: #b45309; }
+.reg-code-punct  { color: #94a3b8; }
+
+/* Features */
+.reg-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reg-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.reg-feature__icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: #f1f5f9;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4f46e5;
+  margin-top: 1px;
+}
+
+.reg-feature__text h4 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.reg-feature__text p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .reg-root { grid-template-columns: 1fr; }
+  .reg-right { display: none; }
+  .reg-left__body { padding: 32px 32px 48px; max-width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .reg-left__body { padding: 24px 20px 40px; }
+  .reg-heading { font-size: 28px; }
+}

@@ -6,6 +6,7 @@ export type {
 
 export * from "./components/auth/AuthForm";
 export * from "./components/auth/RegisterForm";
+export * from "./components/auth/LoginForm";
 export * from "./components/auth/ConfirmEmailForm";
 export * from "./components/auth/ForgotPasswordForm";
 export * from "./components/auth/ResetPasswordForm";

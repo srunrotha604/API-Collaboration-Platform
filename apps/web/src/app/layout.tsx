@@ -1,3 +1,4 @@
+import { Donation } from "@/components/ui/Donation";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Khmer } from "next/font/google";
 import "./globals.css";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
+       <Donation/>
       </body>
     </html>
   );
