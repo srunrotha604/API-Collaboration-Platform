@@ -99,12 +99,11 @@ try
         options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0)),
             mySqlOptions =>
             {
-                // Retry up to 3 times on transient failures (network blips, connection pool exhaustion).
-                mySqlOptions.EnableRetryOnFailure(
-                    maxRetryCount: 3,
-                    maxRetryDelay: TimeSpan.FromSeconds(5),
-                    errorNumbersToAdd: null);
                 // Explicit 30-second command timeout; matches EF Core default but documents intent.
+                // Note: EnableRetryOnFailure is intentionally omitted — it conflicts with the
+                // explicit BeginTransactionAsync calls in WorkspaceService, WorkspaceInvitationService
+                // and ApiRequestService. The MySQL container is co-located so transient failures
+                // are rare; the application-level retry logic handles reconnects.
                 mySqlOptions.CommandTimeout(30);
             }));
 
@@ -671,8 +670,7 @@ try
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(() => db.Database.MigrateAsync());
+        await db.Database.MigrateAsync();
     }
 
     app.Run();
