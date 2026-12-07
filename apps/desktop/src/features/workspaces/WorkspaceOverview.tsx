@@ -78,40 +78,45 @@ export function WorkspaceOverview() {
     const workspaceId = selectedWorkspace.id;
     let cancelled = false;
 
-    async function loadStats() {
-      try {
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const from = todayStart.toISOString();
-        const to = new Date().toISOString();
+    // Reset stats immediately when workspace changes
+    setCollectionCount(null);
+    setEnvCount(null);
+    setRequestsToday(null);
 
-        const [collections, envResult] = await Promise.all([
-          collectionService.list(workspaceId),
-          environmentService.list(workspaceId),
-        ]);
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const from = todayStart.toISOString();
+    const to = new Date().toISOString();
+
+    // Load collections count independently
+    collectionService.list(workspaceId).then((collections) => {
+      if (cancelled) return;
+      setCollectionCount(collections.length);
+
+      // Load requests-today only after we have the collection list
+      Promise.allSettled(
+        collections.map((c) =>
+          collectionAnalyticsService.getExecutionStatistics(workspaceId, c.id, { from, to })
+        )
+      ).then((results) => {
         if (cancelled) return;
-
-        setCollectionCount(collections.length);
-        setEnvCount(envResult.environments.length);
-
-        const analyticsResults = await Promise.allSettled(
-          collections.map((c) =>
-            collectionAnalyticsService.getExecutionStatistics(workspaceId, c.id, { from, to })
-          )
-        );
-        if (cancelled) return;
-
         let total = 0;
-        for (const r of analyticsResults) {
+        for (const r of results) {
           if (r.status === "fulfilled") total += r.value.totalExecutions;
         }
         setRequestsToday(total);
-      } catch {
-        // non-critical — keep "—"
-      }
-    }
+      }).catch(() => setRequestsToday(0));
+    }).catch(() => {
+      if (!cancelled) setCollectionCount(0);
+    });
 
-    void loadStats();
+    // Load environment count independently
+    environmentService.list(workspaceId).then((result) => {
+      if (!cancelled) setEnvCount(result.environments.length);
+    }).catch(() => {
+      if (!cancelled) setEnvCount(0);
+    });
+
     return () => { cancelled = true; };
   }, [selectedWorkspace?.id]);
 

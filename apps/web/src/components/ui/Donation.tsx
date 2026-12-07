@@ -3,10 +3,8 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
-
 export function Donation() {
   const [isOpen, setIsOpen] = useState(false);
-
   return (
     <>
       <div className="fixed bottom-6 right-6 z-50 group">
@@ -81,8 +79,6 @@ export function Donation() {
             </button>
 
             <div className="p-6 text-center">
-              <div className="mb-3 text-3xl">💙</div>
-
               <h2
                 id="donation-title"
                 className="

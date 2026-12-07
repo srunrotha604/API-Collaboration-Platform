@@ -1,7 +1,9 @@
 "use client";
 
 import "./WorkspaceOverview.css";
+import { useState, useEffect } from "react";
 import { useWorkspace } from "@/providers/WorkspaceProvider";
+import { collectionService, environmentService } from "@/lib/api";
 
 function StatCard({ label, value, icon, accent }: {
   label: string; value: string; icon: React.ReactNode; accent: string;
@@ -27,6 +29,19 @@ export function WorkspaceOverview({
   onNavigate?: (section: "collections" | "environments" | "members" | "invitations" | "settings" | "history" | "overview") => void;
 }) {
   const { selectedWorkspace, loading, error, members, currentRole } = useWorkspace();
+  const [collectionCount, setCollectionCount] = useState<number | null>(null);
+  const [environmentCount, setEnvironmentCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedWorkspace) {
+      setCollectionCount(null);
+      setEnvironmentCount(null);
+      return;
+    }
+    const id = selectedWorkspace.id;
+    collectionService.list(id).then((cols) => setCollectionCount(cols.length)).catch(() => setCollectionCount(null));
+    environmentService.list(id).then((res) => setEnvironmentCount(res.environments.length)).catch(() => setEnvironmentCount(null));
+  }, [selectedWorkspace?.id]);
 
   if (loading) {
     return (
@@ -97,25 +112,48 @@ export function WorkspaceOverview({
       </header>
 
       <div className="workspace-overview__stats">
-        <StatCard label="Team members" value={String(members.length)}
-          accent="rgba(99,102,241,0.12)"
-          icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>}
-        />
-        <StatCard label="Collections" value="—" accent="rgba(16,185,129,0.12)"
-          icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>}
-        />
-        <StatCard label="Environments" value="—" accent="rgba(245,158,11,0.12)"
-          icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>}
-        />
-        <StatCard label="Requests today" value="—" accent="rgba(59,130,246,0.12)"
-          icon={<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>}
-        />
+        <button className="workspace-stat workspace-stat--link" onClick={() => onNavigate?.("members")}>
+          <div className="workspace-stat__icon" style={{ background: "rgba(99,102,241,0.12)" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div className="workspace-stat__body">
+            <span className="workspace-stat__value">{String(members.length)}</span>
+            <span className="workspace-stat__label">Team members</span>
+          </div>
+        </button>
+        <button className="workspace-stat workspace-stat--link" onClick={() => onNavigate?.("collections")}>
+          <div className="workspace-stat__icon" style={{ background: "rgba(16,185,129,0.12)" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div className="workspace-stat__body">
+            <span className="workspace-stat__value">{collectionCount === null ? "—" : String(collectionCount)}</span>
+            <span className="workspace-stat__label">Collections</span>
+          </div>
+        </button>
+        <button className="workspace-stat workspace-stat--link" onClick={() => onNavigate?.("environments")}>
+          <div className="workspace-stat__icon" style={{ background: "rgba(245,158,11,0.12)" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          </div>
+          <div className="workspace-stat__body">
+            <span className="workspace-stat__value">{environmentCount === null ? "—" : String(environmentCount)}</span>
+            <span className="workspace-stat__label">Environments</span>
+          </div>
+        </button>
+        <button className="workspace-stat workspace-stat--link" onClick={() => onNavigate?.("history")}>
+          <div className="workspace-stat__icon" style={{ background: "rgba(59,130,246,0.12)" }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div className="workspace-stat__body">
+            <span className="workspace-stat__value">View</span>
+            <span className="workspace-stat__label">Request history</span>
+          </div>
+        </button>
       </div>
 
       <div>
         <h2 className="workspace-overview__section-title">Quick actions</h2>
         <div className="workspace-overview__actions-grid">
-          <button className="workspace-action">
+          <button className="workspace-action" onClick={() => onNavigate?.("collections")}>
             <div className="workspace-action__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
@@ -135,7 +173,7 @@ export function WorkspaceOverview({
             <div><strong>Invite Member</strong><span>Collaborate with your team</span></div>
           </button>
 
-          <button className="workspace-action">
+          <button className="workspace-action" onClick={() => onNavigate?.("environments")}>
             <div className="workspace-action__icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3"/>

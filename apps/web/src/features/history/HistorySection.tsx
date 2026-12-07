@@ -3,7 +3,7 @@
 import "./HistorySection.css";
 import { useEffect, useState } from "react";
 import { collectionService, requestService } from "@/lib/api";
-import type { Collection, ApiRequestListItem } from "@apihub/types";
+import type { Collection, CollectionFolder, ApiRequestListItem } from "@apihub/types";
 import { InlineError } from "@/components/ui";
 import { extractErrorMessage } from "@/lib/errors";
 import { RequestHistoryPanel } from "./RequestHistoryPanel";
@@ -21,6 +21,32 @@ interface RequestItem {
   id: string;
   name: string;
   method: string;
+  folderName?: string;
+}
+
+function flattenFolders(folders: CollectionFolder[], map: Map<string, string>) {
+  for (const folder of folders) {
+    map.set(folder.id, folder.name);
+    if (folder.children?.length) {
+      flattenFolders(folder.children, map);
+    }
+  }
+}
+
+async function fetchAllRequests(
+  workspaceId: string,
+  collectionId: string
+): Promise<ApiRequestListItem[]> {
+  const all: ApiRequestListItem[] = [];
+  let page = 1;
+  const pageSize = 100;
+  while (true) {
+    const result = await requestService.search(workspaceId, collectionId, { page, pageSize });
+    all.push(...result.items);
+    if (all.length >= result.totalCount || result.items.length === 0) break;
+    page++;
+  }
+  return all;
 }
 
 export function HistorySection({ workspaceId }: Props) {
@@ -64,12 +90,19 @@ export function HistorySection({ workspaceId }: Props) {
     setRequests([]);
     setRequestId("");
 
-    requestService.listRoot(workspaceId, collectionId).then((data: ApiRequestListItem[]) => {
+    Promise.all([
+      fetchAllRequests(workspaceId, collectionId),
+      collectionService.getFolders(workspaceId, collectionId),
+    ]).then(([allRequests, folders]) => {
+      const folderMap = new Map<string, string>();
+      flattenFolders(folders, folderMap);
+
       setRequests(
-        data.map((r) => ({
+        allRequests.map((r: ApiRequestListItem) => ({
           id: r.id,
           name: r.name,
           method: r.method,
+          folderName: r.folderId ? (folderMap.get(r.folderId) ?? undefined) : undefined,
         }))
       );
     }).catch((err) => {
@@ -141,7 +174,7 @@ export function HistorySection({ workspaceId }: Props) {
               </option>
               {requests.map((r) => (
                 <option key={r.id} value={r.id}>
-                  [{r.method}] {r.name}
+                  {r.folderName ? `${r.folderName} / ` : ""}[{r.method}] {r.name}
                 </option>
               ))}
             </select>
