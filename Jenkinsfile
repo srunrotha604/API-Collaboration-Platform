@@ -132,9 +132,11 @@ pipeline {
     }
 
     post {
+
         always {
             sh 'docker logout || true'
         }
+
         failure {
             echo "Pipeline failed on branch ${env.BRANCH_NAME}. Previous image tags retained for rollback."
         }
