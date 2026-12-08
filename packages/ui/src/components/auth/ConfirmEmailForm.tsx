@@ -102,6 +102,7 @@ export function ConfirmEmailForm({
     try {
       await onSubmit(email, token);
       setSuccess(true);
+      setTimeout(() => onSignIn?.(), 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Email confirmation failed. Check your details and try again.");
     } finally {
@@ -183,7 +184,7 @@ export function ConfirmEmailForm({
               <div className="cnf-success" role="status">
                 <div className="cnf-success__row">
                   <CheckIcon />
-                  <span>Your email has been confirmed. You can now sign in.</span>
+                  <span>Your email has been confirmed. Redirecting to sign in…</span>
                 </div>
                 <button type="button" className="cnf-success__signin" onClick={onSignIn}>
                   Go to sign in
