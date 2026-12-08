@@ -1,13 +1,14 @@
 "use client";
 
 import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { ConfirmEmailForm } from "@apihub/ui";
 import { api } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/errors";
 
 function ConfirmEmailContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const email = searchParams.get("email") ?? "";
   const token = searchParams.get("token") ?? "";
 
@@ -24,6 +25,7 @@ function ConfirmEmailContent() {
       initialEmail={email}
       initialToken={token}
       onSubmit={handleConfirm}
+      onSignIn={() => router.push("/login")}
     />
   );
 }
