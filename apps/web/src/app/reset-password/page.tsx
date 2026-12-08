@@ -1,20 +1,42 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { ResetPasswordForm } from "@apihub/ui";
 import { api } from "@/lib/api";
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const email = searchParams.get("email") ?? "";
+  const token = searchParams.get("token") ?? "";
+
   async function handleReset(
-    email: string,
-    token: string,
+    emailArg: string,
+    tokenArg: string,
     newPassword: string
   ) {
     await api.authService.resetPassword({
-      email,
-      token,
+      email: emailArg,
+      token: tokenArg,
       newPassword,
     });
   }
 
-  return <ResetPasswordForm onSubmit={handleReset} />;
+  return (
+    <ResetPasswordForm
+      email={email}
+      token={token}
+      onSubmit={handleReset}
+      onSuccess={() => router.push("/login")}
+    />
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense>
+      <ResetPasswordContent />
+    </Suspense>
+  );
 }
