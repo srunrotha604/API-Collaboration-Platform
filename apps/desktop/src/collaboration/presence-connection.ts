@@ -9,15 +9,7 @@ import type {
 type PresenceHandler = (event: PresenceChangedEvent) => void;
 type ActivityHandler = (event: WorkspaceActivityEvent) => void;
 
-/**
- * Thin presence adapter over the shared SignalR connection from Step 302.
- * Does NOT create a second connection — all calls delegate to notificationConnection.
- */
 export const presenceConnection = {
-  /**
-   * Join a workspace group and return the current state snapshot.
-   * Must be called only when the connection status is "connected".
-   */
   async joinWorkspace(workspaceId: string): Promise<WorkspaceStateSnapshot> {
     await notificationConnection.invoke("JoinWorkspace", workspaceId);
     return notificationConnection.invoke<WorkspaceStateSnapshot>(
@@ -25,7 +17,6 @@ export const presenceConnection = {
       workspaceId,
     );
   },
-
   async leaveWorkspace(workspaceId: string): Promise<void> {
     await notificationConnection.invoke("LeaveWorkspace", workspaceId);
   },

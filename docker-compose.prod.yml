@@ -1,8 +1,3 @@
-# Production Docker Compose — used on the Contabo VPS.
-# Images are pulled from Docker Hub; nothing is built here.
-# Place this file at /opt/apihub/docker-compose.yml on the server.
-# Run with:  APIHUB_IMAGE_TAG=<git-sha> docker compose up -d
-
 services:
   mysql:
     image: mysql:8.4

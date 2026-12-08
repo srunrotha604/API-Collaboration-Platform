@@ -1,8 +1,3 @@
-// Mirrors backend DTOs (camelCase JSON serialization of C# records):
-// WorkspaceUserPresence → WorkspaceMemberPresence
-// WorkspacePresenceChangedEvent → PresenceChangedEvent
-// WorkspaceActivityEvent → WorkspaceActivityEvent
-// WorkspaceStateSnapshot → WorkspaceStateSnapshot
 
 export interface WorkspaceMemberPresence {
   userId: string;

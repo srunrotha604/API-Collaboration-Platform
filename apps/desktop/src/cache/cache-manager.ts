@@ -1,5 +1,5 @@
-import type { Collection, CollectionFolder, ApiRequest, ApiRequestListItem } from "@apihub/types";
 import type { WorkspaceListItem } from "@apihub/api-client";
+import type { ApiRequest, ApiRequestListItem, Collection, CollectionFolder } from "@apihub/types";
 import * as cacheService from "./cache.service";
 
 function flattenFolders(folders: CollectionFolder[]): CollectionFolder[] {
@@ -42,7 +42,6 @@ function buildFolderTree(flat: Array<{ id: string; collectionId: string; parentF
 }
 
 export const cacheManager = {
-  // ── Workspaces ──────────────────────────────────────────────────────────────
 
   async saveWorkspaces(userId: string, workspaces: WorkspaceListItem[]): Promise<void> {
     for (const w of workspaces) {
@@ -67,8 +66,6 @@ export const cacheManager = {
       createdAt: r.createdAt,
     }));
   },
-
-  // ── Collections ─────────────────────────────────────────────────────────────
 
   async saveCollections(userId: string, workspaceId: string, collections: Collection[]): Promise<void> {
     for (const c of collections) {
@@ -95,8 +92,6 @@ export const cacheManager = {
     }));
   },
 
-  // ── Folders ─────────────────────────────────────────────────────────────────
-
   async saveFolders(userId: string, workspaceId: string, _collectionId: string, folders: CollectionFolder[]): Promise<void> {
     const flat = flattenFolders(folders);
     for (const f of flat) {
@@ -114,8 +109,6 @@ export const cacheManager = {
     const rows = await cacheService.getFolders(userId, workspaceId, collectionId);
     return buildFolderTree(rows);
   },
-
-  // ── Request list items ───────────────────────────────────────────────────────
 
   async saveRequestListItems(userId: string, workspaceId: string, requests: ApiRequestListItem[]): Promise<void> {
     for (const r of requests) {
@@ -149,16 +142,13 @@ export const cacheManager = {
     }));
   },
 
-  // ── Full request ─────────────────────────────────────────────────────────────
-
   async saveFullRequest(userId: string, workspaceId: string, request: ApiRequest): Promise<void> {
-    // Reject stale snapshots: if a newer version is already cached, don't downgrade it
     const existing = await cacheService.getFullRequest(userId, workspaceId, request.id);
     if (existing?.data) {
       try {
         const cached = JSON.parse(existing.data) as { version?: number };
         if (typeof cached.version === "number" && cached.version > request.version) return;
-      } catch { /* JSON parse failure — proceed with update */ }
+      } catch { }
     }
     await cacheService.upsertFullRequest(userId, workspaceId, request as unknown as Record<string, unknown> & { id: string; collectionId: string; folderId: string | null });
   },
@@ -173,8 +163,6 @@ export const cacheManager = {
     }
   },
 
-  // ── Prune stale records ──────────────────────────────────────────────────────
-
   async pruneCollections(userId: string, workspaceId: string, serverIds: string[]): Promise<void> {
     await cacheService.deleteCollectionsNotIn(userId, workspaceId, serverIds);
   },
@@ -183,14 +171,10 @@ export const cacheManager = {
     await cacheService.deleteFoldersNotIn(userId, workspaceId, collectionId, serverFolderIds);
   },
 
-  // ── Timestamps ───────────────────────────────────────────────────────────────
-
   async getWorkspaceCacheTimestamp(userId: string, workspaceId: string): Promise<Date | null> {
     const val = await cacheService.getCacheMeta(userId, `workspace:${workspaceId}:last_sync`);
     return val ? new Date(val) : null;
   },
-
-  // ── Logout cleanup ───────────────────────────────────────────────────────────
 
   async clearUserCache(userId: string): Promise<void> {
     await cacheService.clearUserCache(userId);

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { RegisterForm } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
 import { api } from "@/lib/api";
+import { extractErrorMessage } from "@/lib/errors";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -21,12 +22,16 @@ export default function RegisterPage() {
     password: string,
     displayName: string
   ) {
-    const response = await api.authService.register({ email, password, displayName });
-    const params = new URLSearchParams({ email });
-    if (response.confirmationToken) {
-      params.set("token", response.confirmationToken);
+    try {
+      const response = await api.authService.register({ email, password, displayName });
+      const params = new URLSearchParams({ email });
+      if (response.confirmationToken) {
+        params.set("token", response.confirmationToken);
+      }
+      router.push(`/confirm-email?${params.toString()}`);
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
     }
-    router.push(`/confirm-email?${params.toString()}`);
   }
 
   return (

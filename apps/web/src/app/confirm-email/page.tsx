@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ConfirmEmailForm } from "@apihub/ui";
 import { api } from "@/lib/api";
+import { extractErrorMessage } from "@/lib/errors";
 
 function ConfirmEmailContent() {
   const searchParams = useSearchParams();
@@ -11,7 +12,11 @@ function ConfirmEmailContent() {
   const token = searchParams.get("token") ?? "";
 
   async function handleConfirm(emailVal: string, tokenVal: string) {
-    await api.authService.confirmEmail({ email: emailVal, token: tokenVal });
+    try {
+      await api.authService.confirmEmail({ email: emailVal, token: tokenVal });
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
   }
 
   return (

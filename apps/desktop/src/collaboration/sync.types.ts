@@ -1,4 +1,3 @@
-// Mirrors ApiHub.Api.Modules.Realtime.DTOs — C# PascalCase records → camelCase JSON
 
 export interface CollectionCreatedEvent {
   workspaceId: string;

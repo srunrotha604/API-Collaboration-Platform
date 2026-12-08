@@ -1,5 +1,5 @@
-import type { Collection, CollectionFolder, ApiRequest, ApiRequestListItem } from "@apihub/types";
 import type { WorkspaceListItem } from "@apihub/api-client";
+import type { ApiRequest, ApiRequestListItem, Collection, CollectionFolder } from "@apihub/types";
 
 export interface CachedWorkspace extends WorkspaceListItem {
   syncedAt: string;

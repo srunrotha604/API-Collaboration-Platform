@@ -105,8 +105,8 @@ export function LoginForm({
     setLoading(true);
     try {
       await onSubmit(email, password);
-    } catch {
-      setError("Unable to sign in. Check your credentials and try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to sign in. Check your credentials and try again.");
     } finally {
       setLoading(false);
     }

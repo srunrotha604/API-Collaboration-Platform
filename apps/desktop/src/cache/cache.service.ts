@@ -3,9 +3,6 @@ import Database from "@tauri-apps/plugin-sql";
 const DB_PATH = "sqlite:apihub_cache.db";
 let _db: Database | null = null;
 
-// Single shared connection for the entire app. WAL mode allows concurrent
-// readers during writes; busy_timeout retries for up to 5 s before giving up
-// instead of immediately returning SQLITE_BUSY.
 async function db(): Promise<Database> {
   if (!_db) {
     _db = await Database.load(DB_PATH);
@@ -15,12 +12,9 @@ async function db(): Promise<Database> {
   return _db;
 }
 
-/** Shared database accessor for services that must not open their own connection. */
 export async function getSharedDb(): Promise<Database> {
   return db();
 }
-
-// ── Workspaces ────────────────────────────────────────────────────────────────
 
 export async function upsertWorkspace(
   userId: string,
@@ -46,9 +40,6 @@ export async function getWorkspaces(userId: string): Promise<Array<{ id: string;
     [userId],
   );
 }
-
-// ── Collections ───────────────────────────────────────────────────────────────
-
 export async function upsertCollection(
   userId: string,
   c: { id: string; workspaceId: string; name: string; description: string | null },
@@ -72,9 +63,6 @@ export async function getCollections(userId: string, workspaceId: string): Promi
     [userId, workspaceId],
   );
 }
-
-// ── Folders ───────────────────────────────────────────────────────────────────
-
 export async function upsertFolder(
   userId: string,
   workspaceId: string,
@@ -101,8 +89,6 @@ export async function getFolders(userId: string, workspaceId: string, collection
     [userId, workspaceId, collectionId],
   );
 }
-
-// ── Request list items ────────────────────────────────────────────────────────
 
 export async function upsertRequestListItem(
   userId: string,
@@ -143,9 +129,6 @@ export async function getRequestListItems(
     [userId, workspaceId, collectionId, folderId],
   );
 }
-
-// ── Full request ──────────────────────────────────────────────────────────────
-
 export async function upsertFullRequest(
   userId: string,
   workspaceId: string,
@@ -177,8 +160,6 @@ export async function getFullRequest(
   return rows[0] ?? null;
 }
 
-// ── Cache metadata ────────────────────────────────────────────────────────────
-
 export async function setCacheMeta(userId: string, key: string, value: string): Promise<void> {
   const d = await db();
   await d.execute(
@@ -196,8 +177,6 @@ export async function getCacheMeta(userId: string, key: string): Promise<string 
   );
   return rows[0]?.value ?? null;
 }
-
-// ── Prune stale records ───────────────────────────────────────────────────────
 
 export async function deleteCollectionsNotIn(userId: string, workspaceId: string, ids: string[]): Promise<void> {
   const d = await db();
@@ -227,9 +206,6 @@ export async function deleteFoldersNotIn(userId: string, workspaceId: string, co
     [userId, workspaceId, collectionId, ...ids],
   );
 }
-
-// ── Transactions ─────────────────────────────────────────────────────────────
-
 export async function runInTransaction(fn: () => Promise<void>): Promise<void> {
   const d = await db();
   await d.execute("BEGIN TRANSACTION");
@@ -242,16 +218,12 @@ export async function runInTransaction(fn: () => Promise<void>): Promise<void> {
   }
 }
 
-// ── Database lifecycle ────────────────────────────────────────────────────────
-
 export async function closeDatabase(): Promise<void> {
   if (_db) {
     try { await _db.close(); } catch { /* ignore close errors */ }
     _db = null;
   }
 }
-
-// ── Clear user cache on logout ────────────────────────────────────────────────
 
 export async function clearUserCache(userId: string): Promise<void> {
   const d = await db();

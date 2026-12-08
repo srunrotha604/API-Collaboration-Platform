@@ -1,43 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { AuthPage } from "@apihub/ui";
 import {
   AppLayout,
   AuthLoading,
 } from "@apihub/ui";
-import type { AuthPage } from "@apihub/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { WorkspaceListItem, WorkspaceMemberListItem } from "@apihub/api-client";
-import { useAuth } from "./providers/AuthProvider";
-import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
-import { LandingPage } from "../features/landing/LandingPage";
-import { Sidebar } from "../components/layout/Sidebar";
+import { cacheManager } from "../cache/cache-manager";
+import { CommandPalette } from "../components/commands/CommandPalette";
 import { Header } from "../components/layout/Header";
-import { WorkspacePage } from "../features/workspace/WorkspacePage";
-import { WorkspaceProvider } from "../contexts/WorkspaceContext";
-import { NavigationProvider } from "../contexts/NavigationContext";
+import { Sidebar } from "../components/layout/Sidebar";
+import { GlobalSearch } from "../components/search/GlobalSearch";
 import { CommandProvider } from "../contexts/CommandContext";
-import { NotificationProvider } from "../contexts/NotificationContext";
-import { PresenceProvider } from "../contexts/PresenceContext";
-import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
-import { SyncManagerProvider } from "../contexts/SyncManagerContext";
-import { NetworkProvider } from "../contexts/NetworkContext";
 import {
   KeyboardShortcutsProvider,
   useRegisterShortcut,
 } from "../contexts/KeyboardShortcutsContext";
+import { NavigationProvider } from "../contexts/NavigationContext";
+import { NetworkProvider } from "../contexts/NetworkContext";
+import { NotificationProvider } from "../contexts/NotificationContext";
+import { PresenceProvider } from "../contexts/PresenceContext";
 import { SettingsProvider } from "../contexts/SettingsContext";
-import { GlobalSearch } from "../components/search/GlobalSearch";
-import { CommandPalette } from "../components/commands/CommandPalette";
-import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
+import { SyncManagerProvider } from "../contexts/SyncManagerContext";
+import { WorkspaceProvider } from "../contexts/WorkspaceContext";
+import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
+import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
+import { LandingPage } from "../features/landing/LandingPage";
+import { WorkspacePage } from "../features/workspace/WorkspacePage";
 import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
+import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
+import { workspaceMemberService, workspaceService } from "../lib/api";
 import { initializeDeepLinks } from "../lib/deep-link";
-import { workspaceService, workspaceMemberService } from "../lib/api";
-import { cacheManager } from "../cache/cache-manager";
 import { networkService } from "../network/network.service";
+import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
 import { dataIntegrityService } from "../services/storage/data-integrity.service";
 import { migrationManager } from "../services/storage/migration-manager.service";
-import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
-
-// ── App-level shortcut registrations ──────────────────────────────────────
+import { useAuth } from "./providers/AuthProvider";
 
 function AppShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   useRegisterShortcut(
@@ -55,10 +53,6 @@ function AppShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   return null;
 }
 
-// ── Startup integrity check ────────────────────────────────────────────────
-// Runs once per launch; detects unclean shutdowns via a localStorage flag and
-// records the result so the Data Recovery settings panel can display it.
-
 function useStartupIntegrityCheck() {
   useEffect(() => {
     const wasRunning = localStorage.getItem("apihub_running") === "true";
@@ -72,10 +66,8 @@ function useStartupIntegrityCheck() {
     };
 
     if (wasRunning) {
-      // Possible unclean shutdown — always check immediately.
       runCheck();
     } else {
-      // Clean launch — check with a short delay so it doesn't compete with startup I/O.
       const id = setTimeout(runCheck, 3000);
       return () => clearTimeout(id);
     }
@@ -88,25 +80,18 @@ function useStartupIntegrityCheck() {
       markCleanStop();
       window.removeEventListener("beforeunload", markCleanStop);
     };
-  // Run once on mount only.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
 
 function useStartupTiming() {
   useEffect(() => {
     performanceMonitor.markAppReady();
-  // Run once — startup is a one-shot event.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
 
-// Ensures the migration-manager baseline is recorded on first launch and
-// applies any pending JS-side migrations on subsequent launches.
 function useMigrationSetup() {
   useEffect(() => {
     void migrationManager.ensureReady().catch(() => { /* non-critical */ });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
 

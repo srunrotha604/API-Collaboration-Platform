@@ -71,8 +71,8 @@ export function ForgotPasswordForm({ onSubmit, onSignIn }: ForgotPasswordFormPro
     try {
       await onSubmit(email);
       setSent(true);
-    } catch {
-      setError("Unable to process your request. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to process your request. Please try again.");
     } finally {
       setLoading(false);
     }

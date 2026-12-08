@@ -126,8 +126,8 @@ export function ResetPasswordForm({ email, token, onSubmit, onSignIn, onSuccess 
       setNewPassword("");
       setConfirmPassword("");
       setTimeout(() => onSuccess?.(), 1500);
-    } catch {
-      setError("Password reset failed. The link may have expired — request a new one.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Password reset failed. The link may have expired — request a new one.");
     } finally {
       setLoading(false);
     }

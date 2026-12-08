@@ -10,7 +10,6 @@ pipeline {
 
     stages {
 
-        // Uses SQLite in-memory — no MySQL or external DB needed.
         stage('Test — Backend') {
             steps {
                 sh '''
@@ -31,7 +30,6 @@ pipeline {
             }
         }
 
-        // CI build check: localhost URL satisfies the HTTPS guard in next.config.ts.
         stage('Test — Web') {
             steps {
                 sh '''
@@ -47,9 +45,6 @@ pipeline {
                 '''
             }
         }
-
-        // NEXT_PUBLIC_API_URL is baked into the Next.js bundle at build time.
-        // Add it to ${DEPLOY_PATH}/.env:  NEXT_PUBLIC_API_URL=https://api.apihub.chabhouy.com
         stage('Build') {
             steps {
                 sh """

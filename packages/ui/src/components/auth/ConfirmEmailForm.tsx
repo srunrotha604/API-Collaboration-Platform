@@ -24,8 +24,8 @@ export function ConfirmEmailForm({ onSubmit, initialEmail = "", initialToken = "
     try {
       await onSubmit(email, token);
       setMessage("Your email has been confirmed. You can now sign in.");
-    } catch {
-      setError("Email confirmation failed. Check your details and try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Email confirmation failed. Check your details and try again.");
     } finally {
       setLoading(false);
     }

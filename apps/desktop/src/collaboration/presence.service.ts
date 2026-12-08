@@ -1,11 +1,4 @@
 import { presenceConnection } from "./presence-connection";
-
-/**
- * Returns a debounced typing signaller for a single request.
- * Call `notify()` on each keystroke; it fires StartTyping once and
- * auto-fires StopTyping after `idleMs` of silence.
- * Call `flush()` to immediately signal StopTyping (e.g., on blur/unmount).
- */
 export function createTypingSignaller(
   workspaceId: string,
   requestId: string,
@@ -42,10 +35,6 @@ export function createTypingSignaller(
   };
 }
 
-/**
- * Returns a debounced editing signaller for a single request.
- * Same semantics as createTypingSignaller but uses StartEditing / StopEditing.
- */
 export function createEditingSignaller(
   workspaceId: string,
   requestId: string,

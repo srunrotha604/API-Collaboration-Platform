@@ -1,8 +1,7 @@
 import { ApiError } from "@apihub/api-client";
 
-/** Safe, user-facing messages for well-known HTTP status codes. */
+/** Safe, user-facing messages for well-known HTTP status codes (fallback when no specific message). */
 const STATUS_MESSAGES: Record<number, string> = {
-  400: "The request was invalid. Please check your input and try again.",
   401: "Your session has expired. Please sign in again.",
   403: "You don't have permission to perform this action.",
   404: "The requested resource could not be found.",
@@ -14,32 +13,40 @@ const STATUS_MESSAGES: Record<number, string> = {
   503: "The service is temporarily unavailable. Please try again.",
 };
 
+function extractAspNetErrors(details: unknown): string | null {
+  if (
+    details !== null &&
+    typeof details === "object" &&
+    "errors" in details &&
+    typeof (details as Record<string, unknown>).errors === "object" &&
+    (details as Record<string, unknown>).errors !== null
+  ) {
+    const errors = (details as { errors: Record<string, string[]> }).errors;
+    const messages = Object.values(errors).flat().filter(Boolean);
+    if (messages.length > 0) return messages.join(" ");
+  }
+  return null;
+}
+
 /**
  * Returns a safe, user-facing error message.
- *
- * - `ApiError` with a known status code → standard safe message
- * - `ApiError` with an unknown status code → `err.message` (already set by ApiClient from backend `detail`/`title`)
- * - `Error` subclass → `err.message`
- * - Anything else → fallback string
+ * ASP.NET Core validation errors ({ errors: Record<string, string[]> }) are
+ * unwrapped and shown directly — they are already user-facing strings.
  */
 export function extractErrorMessage(
   err: unknown,
   fallback = "An unexpected error occurred. Please try again.",
 ): string {
   if (err instanceof ApiError) {
-    // For 5xx errors, always use the generic safe message — never expose server internals
     if (err.status >= 500) return STATUS_MESSAGES[err.status] ?? STATUS_MESSAGES[500];
-    // For known 4xx codes, use the mapped message (safe)
+    // Real validation messages from ASP.NET always win over generic status text
+    const aspMsg = extractAspNetErrors(err.details);
+    if (aspMsg) return aspMsg;
     if (STATUS_MESSAGES[err.status]) return STATUS_MESSAGES[err.status];
-    // For other API errors (e.g. 400, 422 with specific message), use the message from the backend
-    // The ApiClient already sanitizes this from `detail`/`title` fields
     return err.message || fallback;
   }
 
-  if (err instanceof Error) {
-    // Generic JS errors — use message directly (network errors, timeout, etc.)
-    return err.message || fallback;
-  }
+  if (err instanceof Error) return err.message || fallback;
 
   return fallback;
 }

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ResetPasswordForm } from "@apihub/ui";
 import { api } from "@/lib/api";
+import { extractErrorMessage } from "@/lib/errors";
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
@@ -16,11 +17,15 @@ function ResetPasswordContent() {
     tokenArg: string,
     newPassword: string
   ) {
-    await api.authService.resetPassword({
-      email: emailArg,
-      token: tokenArg,
-      newPassword,
-    });
+    try {
+      await api.authService.resetPassword({
+        email: emailArg,
+        token: tokenArg,
+        newPassword,
+      });
+    } catch (err) {
+      throw new Error(extractErrorMessage(err));
+    }
   }
 
   return (

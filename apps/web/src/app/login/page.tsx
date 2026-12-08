@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginForm } from "@apihub/ui";
 import { useAuth } from "@/providers/AuthProvider";
+import { extractErrorMessage, isApiErrorStatus } from "@/lib/errors";
 
 function LoginContent() {
   const router = useRouter();
@@ -21,8 +22,15 @@ function LoginContent() {
   if (user) return null;
 
   async function handleLogin(email: string, password: string) {
-    await login(email, password);
-    router.push(safeRedirect);
+    try {
+      await login(email, password);
+      router.push(safeRedirect);
+    } catch (err) {
+      const msg = isApiErrorStatus(err, 401)
+        ? "Invalid email or password."
+        : extractErrorMessage(err);
+      throw new Error(msg);
+    }
   }
 
   return (

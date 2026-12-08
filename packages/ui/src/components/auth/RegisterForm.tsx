@@ -140,8 +140,8 @@ export function RegisterForm({ onSubmit, onSignIn }: RegisterFormProps) {
     setLoading(true);
     try {
       await onSubmit(email, password, displayName);
-    } catch {
-      setError("Unable to create your account. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create your account. Please try again.");
     } finally {
       setLoading(false);
     }
