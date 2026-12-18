@@ -5,7 +5,6 @@ import {
   RegisterForm,
   ConfirmEmailForm,
   ForgotPasswordForm,
-  ResetPasswordForm,
   AuthNavigation,
   type AuthPage,
 } from "@apihub/ui";
@@ -119,11 +118,20 @@ export function DesktopAuthScreen({
           )}
 
           {currentPage === "reset-password" && (
-            <ResetPasswordForm
-              onSubmit={(email, token, newPassword) =>
-                api.authService.resetPassword({ email, token, newPassword })
-              }
-            />
+            <div className="auth-screen__reset-notice" role="status">
+              <h2 className="auth-screen__reset-title">Reset your password</h2>
+              <p className="auth-screen__reset-text">
+                Check your email and open the password reset link in your browser
+                to set a new password.
+              </p>
+              <button
+                type="button"
+                className="auth-screen__reset-link"
+                onClick={() => setCurrentPage("login")}
+              >
+                Back to sign in
+              </button>
+            </div>
           )}
 
           <AuthNavigation

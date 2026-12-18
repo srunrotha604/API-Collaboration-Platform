@@ -72,13 +72,6 @@ jobs:
         run: npm ci
         working-directory: .
 
-      - name: Build shared packages
-        run: |
-          npm run build --workspace=@apihub/types
-          npm run build --workspace=@apihub/utils
-          npm run build --workspace=@apihub/api-client
-          npm run build --workspace=@apihub/ui
-
       # macOS: add Apple targets if cross-compiling
       - name: Add macOS ARM64 target
         if: matrix.platform == 'macos-latest' && matrix.arch == 'aarch64'
