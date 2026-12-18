@@ -91,13 +91,8 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.apihub.chabhouy.com' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # macOS code signing (optional — unsigned builds work for testing)
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # macOS builds are unsigned for v1. Don't add APPLE_CERTIFICATE here until a real
+          # Developer ID .p12 exists: Tauri tries to sign whenever the variable is set, even empty.
         with:
           projectPath: apps/desktop
           # Tag pushes use the pushed tag; manual runs use the app version (tauri-action fills in __VERSION__).
