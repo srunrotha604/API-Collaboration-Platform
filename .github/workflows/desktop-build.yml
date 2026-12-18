@@ -40,17 +40,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Fails in seconds instead of after the full Rust build. Never prints the key.
+      # Fails in seconds instead of after the full Rust build. Never prints the key;
+      # the fingerprint is a short SHA-256 prefix to compare with the local .key file.
       - name: Check updater signing key format
         shell: bash
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          DECODED=$(printf '%s' "$KEY" | base64 -d 2>/dev/null || true)
-          case "$DECODED" in
-            "untrusted comment:"*) echo "TAURI_SIGNING_PRIVATE_KEY format OK" ;;
-            *) echo "::error::TAURI_SIGNING_PRIVATE_KEY is not the exact contents of the .key file. Re-copy it with: pbcopy < ~/.tauri/apihub-signing.key"; exit 1 ;;
-          esac
+          node <<'EOF'
+          const crypto = require("crypto");
+          const raw = process.env.KEY || "";
+          const strict = (s) => s.length > 0 && s.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(s);
+          const outer = raw.trim();
+          const lines = strict(outer) ? Buffer.from(outer, "base64").toString("utf8").split("\n") : [];
+          const inner = (lines[1] || "").trim();
+          if (raw !== outer) console.log("::warning::TAURI_SIGNING_PRIVATE_KEY has spaces or line breaks around it");
+          const checks = {
+            "value is one strict base64 line": strict(outer),
+            "first line is a minisign comment": (lines[0] || "").startsWith("untrusted comment:"),
+            "inner key is strict base64": strict(inner),
+            "inner key is 158 bytes": strict(inner) && Buffer.from(inner, "base64").length === 158,
+          };
+          for (const [name, ok] of Object.entries(checks)) console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
+          console.log(`length ${raw.length} (expected 348), fingerprint ${crypto.createHash("sha256").update(outer).digest("hex").slice(0, 12)}`);
+          if (!Object.values(checks).every(Boolean)) {
+            console.log("::error::TAURI_SIGNING_PRIVATE_KEY is not an exact copy of ~/.tauri/apihub-signing.key");
+            process.exit(1);
+          }
+          EOF
 
       - name: Install Linux system deps
         if: matrix.platform == 'ubuntu-22.04'
