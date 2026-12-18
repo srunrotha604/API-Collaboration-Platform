@@ -40,6 +40,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Fails in seconds instead of after the full Rust build. Never prints the key.
+      - name: Check updater signing key format
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          DECODED=$(printf '%s' "$KEY" | base64 -d 2>/dev/null || true)
+          case "$DECODED" in
+            "untrusted comment:"*) echo "TAURI_SIGNING_PRIVATE_KEY format OK" ;;
+            *) echo "::error::TAURI_SIGNING_PRIVATE_KEY is not the exact contents of the .key file. Re-copy it with: pbcopy < ~/.tauri/apihub-signing.key"; exit 1 ;;
+          esac
+
       - name: Install Linux system deps
         if: matrix.platform == 'ubuntu-22.04'
         run: |
