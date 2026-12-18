@@ -1,10 +1,13 @@
 import "./Header.css";
+import { useEffect, useState } from "react";
 import { useAuth } from "../../app/providers/AuthProvider";
 import { useSettings } from "../../contexts/SettingsContext";
 import { useNotifications } from "../../contexts/NotificationContext";
+import { useNavigation } from "../../contexts/NavigationContext";
 import { useWorkspaceSync } from "../../contexts/WorkspaceSyncContext";
 import { WorkspacePresence } from "../collaboration/WorkspacePresence";
 import { NetworkStatusIndicator } from "../network/NetworkStatusIndicator";
+import { updateService, type UpdateStatus } from "../../services/app/update.service";
 import type { SyncStatus } from "../../collaboration/sync.types";
 
 function SunIcon() {
@@ -27,6 +30,15 @@ function MoonIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  );
+}
+
+function UpdateIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="23 4 23 10 17 10"/>
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
     </svg>
   );
 }
@@ -55,6 +67,17 @@ export function Header() {
   const { settings, updateSettings } = useSettings();
   const { unreadCount } = useNotifications();
   const { syncStatus } = useWorkspaceSync();
+  const { navigate } = useNavigation();
+
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>(
+    updateService.getUpdateStatus(),
+  );
+  useEffect(() => updateService.onStatusChange(setUpdateStatus), []);
+
+  const showUpdateBadge =
+    updateStatus === "available" ||
+    updateStatus === "ready" ||
+    updateStatus === "error";
 
   const theme = settings.appearance.theme;
   // For the toggle icon, resolve what the user currently sees.
@@ -83,6 +106,18 @@ export function Header() {
           <span className="apihub-header__notif-badge" aria-label={`${unreadCount} unread notifications`}>
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
+        )}
+
+        {showUpdateBadge && (
+          <button
+            className={`apihub-header__update-badge${updateStatus === "error" ? " apihub-header__update-badge--error" : ""}`}
+            onClick={() => navigate({ type: "app-settings", section: "updates" })}
+            title={updateStatus === "error" ? "Update check failed — click for details" : updateStatus === "ready" ? "Update ready to install" : "Update available"}
+            aria-label={updateStatus === "error" ? "Update check failed" : "App update available"}
+          >
+            <UpdateIcon />
+            {updateStatus === "ready" ? "Restart to update" : updateStatus === "error" ? "Update error" : "Update available"}
+          </button>
         )}
 
         <button

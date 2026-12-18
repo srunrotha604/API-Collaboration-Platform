@@ -29,14 +29,14 @@ export type UpdateStatusListener = (status: UpdateStatus) => void;
 export type ProgressListener = (progress: DownloadProgress) => void;
 
 // ── Channel endpoint map ───────────────────────────────────────────────────
-// The tauri.conf.json configures the stable endpoint. Beta and development
-// point to the same base host with a different channel path prefix.
-// The server routes based on the X-Release-Channel header.
+// Reference only — the active endpoint is set in tauri.conf.json (stable).
+// Channel selection at runtime is done via the X-Release-Channel request header;
+// the update server routes to the right artifact based on that header value.
 
 const CHANNEL_ENDPOINTS: Record<ReleaseChannel, string> = {
-  stable: "https://releases.apihub.example.com/update/stable/{{target}}/{{arch}}/{{current_version}}",
-  beta: "https://releases.apihub.example.com/update/beta/{{target}}/{{arch}}/{{current_version}}",
-  development: "https://releases.apihub.example.com/update/development/{{target}}/{{arch}}/{{current_version}}",
+  stable: "https://releases.apihub.chabhouy.com/update/stable/{{target}}/{{arch}}/{{current_version}}",
+  beta: "https://releases.apihub.chabhouy.com/update/beta/{{target}}/{{arch}}/{{current_version}}",
+  development: "https://releases.apihub.chabhouy.com/update/development/{{target}}/{{arch}}/{{current_version}}",
 };
 
 // ── Lazy Tauri imports ─────────────────────────────────────────────────────

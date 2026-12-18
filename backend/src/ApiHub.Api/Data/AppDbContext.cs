@@ -50,14 +50,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
-
-        // ── User ────────────────────────────────────────────────────────────
         builder.Entity<ApplicationUser>(e =>
         {
             e.Property(u => u.DisplayName).HasMaxLength(100);
         });
-
-        // ── Workspace ───────────────────────────────────────────────────────
         builder.Entity<Workspace>(e =>
         {
             e.HasKey(w => w.Id);
@@ -76,8 +72,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(w => w.OwnerId)
              .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── WorkspaceMember ─────────────────────────────────────────────────
         builder.Entity<WorkspaceMember>(e =>
         {
             e.HasKey(wm => wm.Id);
@@ -106,8 +100,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .OnDelete(DeleteBehavior.Restrict)
              .IsRequired(false);
         });
-
-        // ── WorkspaceInvitation ─────────────────────────────────────────────
         builder.Entity<WorkspaceInvitation>(e =>
         {
             e.HasKey(x => x.Id);
@@ -131,8 +123,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(x => x.InvitedByUserId)
              .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── Collection ──────────────────────────────────────────────────────
         builder.Entity<Collection>(e =>
         {
             e.HasKey(c => c.Id);
@@ -154,8 +144,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(c => c.CreatedByUserId)
              .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── CollectionFolder ────────────────────────────────────────────────
         builder.Entity<CollectionFolder>(e =>
         {
             e.HasKey(f => f.Id);
@@ -172,8 +160,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .WithMany(c => c.Folders)
              .HasForeignKey(f => f.CollectionId)
              .OnDelete(DeleteBehavior.Cascade);
-
-            // Self-referencing: restrict to avoid cascade cycle
             e.HasOne<CollectionFolder>()
              .WithMany()
              .HasForeignKey(f => f.ParentFolderId)
@@ -184,8 +170,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(f => f.CreatedByUserId)
              .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── ApiRequest ──────────────────────────────────────────────────────
         builder.Entity<ApiRequest>(e =>
         {
             e.HasKey(r => r.Id);
@@ -246,8 +230,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(r => r.BinaryFileId)
              .OnDelete(DeleteBehavior.SetNull);
         });
-
-        // ── ApiEnvironment ──────────────────────────────────────────────────
         builder.Entity<ApiEnvironment>(e =>
         {
             e.HasKey(env => env.Id);
@@ -258,8 +240,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(env => env.WorkspaceId)
              .OnDelete(DeleteBehavior.Cascade);
         });
-
-        // ── EnvironmentVariable ─────────────────────────────────────────────
         builder.Entity<ApiHub.Api.Models.EnvironmentVariable>(e =>
         {
             e.HasKey(ev => new { ev.EnvironmentId, ev.Key });
@@ -271,8 +251,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(ev => ev.EnvironmentId)
              .OnDelete(DeleteBehavior.Cascade);
         });
-
-        // ── RequestHistory ──────────────────────────────────────────────────
         builder.Entity<RequestHistory>(e =>
         {
             e.HasKey(h => h.Id);
@@ -305,8 +283,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .HasForeignKey(h => h.UserId)
              .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── ApiRequestTag ───────────────────────────────────────────────────
         builder.Entity<ApiRequestTag>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -333,8 +309,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasForeignKey(x => x.CollectionId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
-
-        // ── ApiRequestTagAssignment ─────────────────────────────────────────
         builder.Entity<ApiRequestTagAssignment>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -361,7 +335,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ── ApiRequestExample ───────────────────────────────────────────────
         builder.Entity<ApiRequestExample>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -405,7 +378,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ── ApiRequestFile ──────────────────────────────────────────────────
         builder.Entity<ApiRequestFile>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -448,7 +420,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ── RefreshToken ────────────────────────────────────────────────────
         builder.Entity<RefreshToken>(e =>
         {
             e.HasKey(x => x.Id);
@@ -471,7 +442,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
              .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // ── WorkspaceNotification ────────────────────────────────────────────
         builder.Entity<WorkspaceNotification>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -509,8 +479,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasForeignKey(x => x.ActorUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── Environment ──────────────────────────────────────────────────────
         builder.Entity<ApiHub.Api.Modules.Environments.Models.Environment>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -548,11 +516,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasForeignKey(x => x.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-
-        // ── EnvironmentChangeLog ─────────────────────────────────────────────
         builder.ApplyConfiguration(new EnvironmentChangeLogConfiguration());
-
-        // ── EnvironmentVariable (module) ─────────────────────────────────────
         builder.Entity<ApiHub.Api.Modules.Environments.Models.EnvironmentVariable>(entity =>
         {
             entity.HasKey(x => x.Id);

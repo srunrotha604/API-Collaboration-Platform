@@ -116,9 +116,6 @@ public sealed class ApiRequestFileStorageService(
             throw;
         }
     }
-
-    // Loads storage keys for the given request IDs (before the DB records are removed)
-    // then deletes the physical files. Call BEFORE SaveChanges that cascades ApiRequestFiles.
     public async Task<IReadOnlyList<string>> GetStorageKeysForRequestsAsync(
         IEnumerable<Guid> requestIds,
         CancellationToken cancellationToken = default)
@@ -132,8 +129,6 @@ public sealed class ApiRequestFileStorageService(
             .Select(x => x.StorageKey)
             .ToListAsync(cancellationToken);
     }
-
-    // Deletes physical files for the given storage keys. Best-effort — logs but does not throw.
     public void DeletePhysicalFiles(IReadOnlyList<string> storageKeys)
     {
         if (storageKeys.Count == 0)

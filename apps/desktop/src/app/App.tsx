@@ -33,8 +33,10 @@ import { workspaceMemberService, workspaceService } from "../lib/api";
 import { initializeDeepLinks } from "../lib/deep-link";
 import { networkService } from "../network/network.service";
 import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
+import { updateService } from "../services/app/update.service";
 import { dataIntegrityService } from "../services/storage/data-integrity.service";
 import { migrationManager } from "../services/storage/migration-manager.service";
+import { loadSettings } from "../settings/settings.storage";
 import { useAuth } from "./providers/AuthProvider";
 
 function AppShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
@@ -95,10 +97,24 @@ function useMigrationSetup() {
   }, []);
 }
 
+function useStartupUpdateCheck() {
+  useEffect(() => {
+    // Delay 10 s so the update check doesn't compete with app startup I/O.
+    const timer = setTimeout(() => {
+      const { updates } = loadSettings();
+      if (updates.autoCheck && updateService.getUpdateStatus() === "idle") {
+        void updateService.checkForUpdates(updates.releaseChannel);
+      }
+    }, 10_000);
+    return () => clearTimeout(timer);
+  }, []);
+}
+
 export default function App() {
   useStartupIntegrityCheck();
   useStartupTiming();
   useMigrationSetup();
+  useStartupUpdateCheck();
 
   const { user, loading } = useAuth();
 

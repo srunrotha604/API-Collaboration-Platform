@@ -636,8 +636,6 @@ public sealed class ApiRequestService(
 
         var deletedRequestId = apiRequest.Id;
         var deletedFolderId = apiRequest.FolderId;
-
-        // Load storage keys before the cascade delete removes ApiRequestFiles rows.
         var storageKeys = await fileStorageService.GetStorageKeysForRequestsAsync(
             [deletedRequestId]);
 
