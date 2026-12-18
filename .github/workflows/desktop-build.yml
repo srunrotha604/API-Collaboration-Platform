@@ -92,7 +92,10 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          # VITE_API_URL is a public URL, not a secret. Set it as a GitHub Variable
+          # (Settings → Variables) to override; falls back to the production default.
+          # The value is also baked into .env.production for local tauri builds.
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.apihub.chabhouy.com' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # macOS code signing (optional — unsigned builds work for testing)
@@ -104,10 +107,29 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.ref_name }}
-          releaseName: "APIHub Desktop ${{ github.ref_name }}"
+          # Tag pushes use the pushed tag; manual runs use the app version (tauri-action fills in __VERSION__).
+          tagName: ${{ github.event_name == 'push' && github.ref_name || 'desktop-v__VERSION__' }}
+          releaseName: "APIHub Desktop v__VERSION__"
           releaseBody: |
             See the [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details.
           releaseDraft: true
-          prerelease: ${{ github.event.inputs.channel != 'stable' }}
+          prerelease: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.channel != 'stable' }}
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: apihub-desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.exe
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.msi
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.dmg
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.AppImage
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.deb
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.rpm
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.tar.gz
+            apps/desktop/src-tauri/target/**/release/bundle/**/*.sig
+          if-no-files-found: warn
+          retention-days: 14
