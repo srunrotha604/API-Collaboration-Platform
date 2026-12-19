@@ -117,7 +117,7 @@ jobs:
           # VITE_API_URL is a public URL, not a secret. Set it as a GitHub Variable
           # (Settings → Variables) to override; falls back to the production default.
           # The value is also baked into .env.production for local tauri builds.
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.apihub.chabhouy.com' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://apihub-api.chabhouy.com' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # macOS builds are unsigned for v1. Don't add APPLE_CERTIFICATE here until a real
