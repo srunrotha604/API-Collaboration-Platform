@@ -26,6 +26,7 @@ import { WorkspaceProvider } from "../contexts/WorkspaceContext";
 import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
 import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
 import { LandingPage } from "../features/landing/LandingPage";
+import { UpdateBanner } from "../components/layout/UpdateBanner";
 import { WorkspacePage } from "../features/workspace/WorkspacePage";
 import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
 import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
@@ -249,23 +250,29 @@ export default function App() {
   if (!user) {
     if (unauthView === "landing") {
       return (
-        <LandingPage
-          onGetStarted={() => {
-            setAuthInitialPage("register");
-            setUnauthView("auth");
-          }}
-          onSignIn={() => {
-            setAuthInitialPage("login");
-            setUnauthView("auth");
-          }}
-        />
+        <>
+          <LandingPage
+            onGetStarted={() => {
+              setAuthInitialPage("register");
+              setUnauthView("auth");
+            }}
+            onSignIn={() => {
+              setAuthInitialPage("login");
+              setUnauthView("auth");
+            }}
+          />
+          <UpdateBanner />
+        </>
       );
     }
     return (
-      <DesktopAuthScreen
-        initialPage={authInitialPage}
-        onBack={() => setUnauthView("landing")}
-      />
+      <>
+        <DesktopAuthScreen
+          initialPage={authInitialPage}
+          onBack={() => setUnauthView("landing")}
+        />
+        <UpdateBanner />
+      </>
     );
   }
 
