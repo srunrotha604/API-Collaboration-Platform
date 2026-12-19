@@ -175,6 +175,7 @@ export default function HomePage() {
             <a href="#features">Features</a>
             <a href="#team">Team</a>
             <a href="#docs">Docs</a>
+            <Link href="/download">Download</Link>
           </div>
 
           <div className="lp-nav__actions">
@@ -311,8 +312,8 @@ export default function HomePage() {
             <Link href="/register" className="lp-btn lp-btn--hero-primary">
               Create free account
             </Link>
-            <Link href="/login" className="lp-btn lp-btn--hero-ghost">
-              Sign in
+            <Link href="/download" className="lp-btn lp-btn--hero-ghost">
+              Download desktop app
             </Link>
           </div>
         </div>
