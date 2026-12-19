@@ -40,6 +40,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A tag must match the version it ships: the updater only installs a newer
+      # version, so desktop-vX.Y.Z built from an un-bumped tauri.conf.json would
+      # publish a release that no installed app ever updates to.
+      - name: Check tag matches app version
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          APP_VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          TAG_VERSION="${GITHUB_REF_NAME#desktop-v}"
+          if [ "$APP_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $APP_VERSION in apps/desktop/src-tauri/tauri.conf.json. Bump the version, commit and push, then tag that commit."
+            exit 1
+          fi
+          echo "Tag $GITHUB_REF_NAME matches app version $APP_VERSION"
+
       # Fails in seconds instead of after the full Rust build. Never prints the key;
       # the fingerprint is a short SHA-256 prefix to compare with the local .key file.
       - name: Check updater signing key format
