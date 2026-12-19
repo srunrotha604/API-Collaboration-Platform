@@ -1,242 +1,68 @@
-/* ── Split-screen auth layout ──────────────────────────── */
-.auth-screen {
-  display: flex;
-  min-height: 100vh;
-  background: var(--background);
-}
-
-/* Left brand panel — intentionally always dark */
-.auth-screen__left {
-  width: 420px;
-  flex-shrink: 0;
-  background: #060b1e;
-  display: flex;
-  flex-direction: column;
-  padding: 40px 48px;
+/*
+ * The auth screens themselves come from @apihub/ui and carry their own
+ * styles, exactly as on the web. This file only adds the desktop's
+ * "Back to home" button (the desktop has a landing screen before sign-in).
+ */
+/* App.css locks html/body/#root to the window (overflow: hidden) for the
+   workspace layout, so the auth screen scrolls itself, as a web page would. */
+.desktop-auth {
   position: relative;
-  overflow: hidden;
+  height: 100vh;
+  overflow-y: auto;
+  background: #fff;
 }
 
-.auth-screen__left::before {
-  content: "";
+/* The web app gets Tailwind's preflight reset; the shared auth CSS assumes it.
+   Apply the parts that matter, scoped to this screen only. */
+.desktop-auth *,
+.desktop-auth *::before,
+.desktop-auth *::after {
+  box-sizing: border-box;
+}
+
+.desktop-auth :where(h1, h2, h3, h4, p, ul, ol, figure, blockquote) {
+  margin: 0;
+}
+
+.desktop-auth :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+.desktop-auth :where(img, svg) {
+  display: block;
+  vertical-align: middle;
+}
+
+.desktop-auth__back {
   position: absolute;
-  top: -120px;
-  left: -80px;
-  width: 400px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, transparent 65%);
-  pointer-events: none;
-}
-
-.auth-screen__left-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #f1f5f9;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  position: relative;
-  z-index: 1;
-}
-
-.auth-screen__left-logo-mark {
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #6366f1, #3b82f6);
-  border-radius: 9px;
-  color: #fff;
-}
-
-.auth-screen__left-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 20px;
-  position: relative;
-  z-index: 1;
-}
-
-.auth-screen__left-h2 {
-  font-size: 26px;
-  font-weight: 700;
-  color: #f1f5f9;
-  margin: 0;
-  line-height: 1.25;
-  letter-spacing: -0.5px;
-}
-
-.auth-screen__left-p {
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.5);
-  margin: 0;
-  line-height: 1.65;
-}
-
-.auth-screen__features {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.auth-screen__feature {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.auth-screen__left-footer {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.2);
-  margin: 0;
-  position: relative;
-  z-index: 1;
-}
-
-/* Right form panel */
-.auth-screen__right {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 32px;
-  background: var(--background);
-  position: relative;
-}
-
-.auth-screen__back {
-  position: absolute;
-  top: 24px;
-  left: 24px;
+  top: 16px;
+  right: 20px;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--muted);
-  background: transparent;
-  border: none;
-  cursor: pointer;
   padding: 6px 10px;
+  border: 1px solid #e2e8f0;
   border-radius: 7px;
+  background: #fff;
+  color: #64748b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
-.auth-screen__back:hover {
-  background: var(--surface);
-  color: var(--foreground);
+.desktop-auth__back:hover {
+  background: #f8fafc;
+  color: #1e293b;
 }
 
-.auth-screen__form-wrap {
-  width: 100%;
-  max-width: 400px;
-}
-
-/* Override AuthForm's full-screen centering */
-.auth-screen__form-wrap .apihub-auth {
-  min-height: unset;
-  display: block;
-  padding: 0;
-  background: transparent;
-}
-
-.auth-screen__form-wrap .apihub-auth__form {
-  background: var(--surface-elevated);
-  padding: 36px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-}
-
-.auth-screen__form-wrap .apihub-auth__form h1 {
-  font-size: 22px;
-  letter-spacing: -0.3px;
-  color: var(--foreground);
-}
-
-.auth-screen__form-wrap .apihub-auth__form p {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.auth-screen__form-wrap .apihub-auth__form input {
-  font-size: 14px;
-  padding: 10px 12px;
-  border-color: var(--border);
-  border-radius: 7px;
-  color: var(--foreground);
-  background: var(--surface);
-}
-
-.auth-screen__form-wrap .apihub-auth__form input:focus {
-  outline: 2px solid var(--accent, #6366f1);
-  outline-offset: -1px;
-  border-color: transparent;
-}
-
-.auth-screen__form-wrap .apihub-auth-navigation {
-  margin-top: 16px;
-  justify-content: center;
-}
-
-/* Mobile */
-@media (max-width: 700px) {
-  .auth-screen__left {
+/* Below 860px the shared forms collapse to one column; the back button
+   would sit on top of the form header, so hide it there. */
+@media (max-width: 860px) {
+  .desktop-auth__back {
     display: none;
   }
-
-  .auth-screen__right {
-    padding: 24px 20px;
-  }
-
-  .auth-screen__form-wrap .apihub-auth__form {
-    padding: 24px;
-  }
-}
-
-.auth-screen__reset-notice {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-elevated);
-}
-
-.auth-screen__reset-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-.auth-screen__reset-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.auth-screen__reset-link {
-  align-self: flex-start;
-  padding: 0;
-  border: none;
-  background: none;
-  color: #6366f1;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.auth-screen__reset-link:hover {
-  text-decoration: underline;
 }

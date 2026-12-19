@@ -1,13 +1,13 @@
 import { useState } from "react";
 
 import {
-  AuthForm,
+  LoginForm,
   RegisterForm,
   ConfirmEmailForm,
   ForgotPasswordForm,
-  AuthNavigation,
   type AuthPage,
 } from "@apihub/ui";
+import { ApiError, extractApiError } from "@apihub/api-client";
 
 import "./DesktopAuthScreen.css";
 import { useAuth } from "../../app/providers/AuthProvider";
@@ -18,128 +18,106 @@ interface DesktopAuthScreenProps {
   onBack?: () => void;
 }
 
+/** fetch() rejects with a TypeError when the server can't be reached at all. */
+function toMessage(err: unknown): string {
+  if (err instanceof TypeError) {
+    return "Can't reach the APIHub server. Check your internet connection and try again.";
+  }
+  return extractApiError(err);
+}
+
+/**
+ * Renders the same shared auth screens as the web app (apps/web/src/app/login,
+ * register, confirm-email, forgot-password), with the same props and flow.
+ * Password reset happens in the browser via the emailed link, so a
+ * "reset-password" start page falls back to the forgot-password form.
+ */
 export function DesktopAuthScreen({
   initialPage = "login",
   onBack,
 }: DesktopAuthScreenProps) {
-  const [currentPage, setCurrentPage] = useState<AuthPage>(initialPage);
+  const [page, setPage] = useState<AuthPage>(
+    initialPage === "reset-password" ? "forgot-password" : initialPage,
+  );
+  const [confirm, setConfirm] = useState({ email: "", token: "" });
   const { login } = useAuth();
 
+  async function handleLogin(email: string, password: string) {
+    try {
+      await login({ email, password });
+    } catch (err) {
+      throw new Error(
+        err instanceof ApiError && err.status === 401
+          ? "Invalid email or password."
+          : toMessage(err),
+      );
+    }
+  }
+
+  async function handleRegister(email: string, password: string, displayName: string) {
+    try {
+      const response = await api.authService.register({ email, password, displayName });
+      setConfirm({ email, token: response.confirmationToken ?? "" });
+      setPage("confirm-email");
+    } catch (err) {
+      throw new Error(toMessage(err));
+    }
+  }
+
+  async function handleConfirm(email: string, token: string) {
+    try {
+      await api.authService.confirmEmail({ email, token });
+    } catch (err) {
+      throw new Error(toMessage(err));
+    }
+  }
+
+  async function handleForgotPassword(email: string) {
+    try {
+      await api.authService.forgotPassword({ email });
+    } catch (err) {
+      throw new Error(toMessage(err));
+    }
+  }
+
+  const toLogin = () => setPage("login");
+
   return (
-    <div className="auth-screen">
-      {/* Left brand panel */}
-      <div className="auth-screen__left">
-        <div className="auth-screen__left-logo">
-          <div className="auth-screen__left-logo-mark">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-              <path d="M2 17l10 5 10-5"/>
-              <path d="M2 12l10 5 10-5"/>
-            </svg>
-          </div>
-          <span>APIHub</span>
-        </div>
+    <div className="desktop-auth">
+      {onBack && (
+        <button type="button" className="desktop-auth__back" onClick={onBack}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          Back to home
+        </button>
+      )}
 
-        <div className="auth-screen__left-body">
-          <h2 className="auth-screen__left-h2">
-            Your team's API workspace
-          </h2>
-          <p className="auth-screen__left-p">
-            Design, test, and collaborate on APIs — all in one place.
-            Collections, environments, and full request history for every engineer.
-          </p>
+      {page === "login" && (
+        <LoginForm
+          onSubmit={handleLogin}
+          onCreateAccount={() => setPage("register")}
+          onForgotPassword={() => setPage("forgot-password")}
+        />
+      )}
 
-          <div className="auth-screen__features">
-            {[
-              "Shared collections & folders",
-              "Environment variable management",
-              "Team invitations & roles",
-              "Full request history & replay",
-            ].map((f) => (
-              <div key={f} className="auth-screen__feature">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6366f1"
-                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                <span>{f}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+      {page === "register" && (
+        <RegisterForm onSubmit={handleRegister} onSignIn={toLogin} />
+      )}
 
-        <p className="auth-screen__left-footer">
-          © {new Date().getFullYear()} APIHub
-        </p>
-      </div>
+      {page === "confirm-email" && (
+        <ConfirmEmailForm
+          initialEmail={confirm.email}
+          initialToken={confirm.token}
+          onSubmit={handleConfirm}
+          onSignIn={toLogin}
+        />
+      )}
 
-      {/* Right form panel */}
-      <div className="auth-screen__right">
-        {onBack && (
-          <button className="auth-screen__back" onClick={onBack}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6"/>
-            </svg>
-            Back to home
-          </button>
-        )}
-
-        <div className="auth-screen__form-wrap">
-          {currentPage === "login" && (
-            <AuthForm
-              onSubmit={(email, password) => login({ email, password })}
-            />
-          )}
-
-          {currentPage === "register" && (
-            <RegisterForm
-              onSubmit={(email, password, displayName) =>
-                api.authService.register({ email, password, displayName })
-                  .then(() => undefined)
-              }
-            />
-          )}
-
-          {currentPage === "confirm-email" && (
-            <ConfirmEmailForm
-              onSubmit={(email, token) =>
-                api.authService.confirmEmail({ email, token })
-              }
-            />
-          )}
-
-          {currentPage === "forgot-password" && (
-            <ForgotPasswordForm
-              onSubmit={(email) =>
-                api.authService.forgotPassword({ email })
-              }
-            />
-          )}
-
-          {currentPage === "reset-password" && (
-            <div className="auth-screen__reset-notice" role="status">
-              <h2 className="auth-screen__reset-title">Reset your password</h2>
-              <p className="auth-screen__reset-text">
-                Check your email and open the password reset link in your browser
-                to set a new password.
-              </p>
-              <button
-                type="button"
-                className="auth-screen__reset-link"
-                onClick={() => setCurrentPage("login")}
-              >
-                Back to sign in
-              </button>
-            </div>
-          )}
-
-          <AuthNavigation
-            currentPage={currentPage}
-            onNavigate={setCurrentPage}
-          />
-        </div>
-      </div>
+      {page === "forgot-password" && (
+        <ForgotPasswordForm onSubmit={handleForgotPassword} onSignIn={toLogin} />
+      )}
     </div>
   );
 }

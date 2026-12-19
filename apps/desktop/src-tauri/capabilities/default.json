@@ -7,6 +7,7 @@
     "core:default",
     "opener:default",
     "autostart:default",
+    "deep-link:default",
     "sql:default",
     "sql:allow-execute",
     "updater:default"

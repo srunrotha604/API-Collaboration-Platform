@@ -4,6 +4,6 @@
   "description": "Extra permissions for development builds only. Never include in production releases.",
   "windows": ["main"],
   "permissions": [
-    "core:webview:allow-open-devtools"
+    "core:webview:allow-internal-toggle-devtools"
   ]
 }
