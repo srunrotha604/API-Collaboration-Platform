@@ -56,7 +56,12 @@
   background: var(--lp-bg);
   color: var(--lp-fg);
   line-height: 1.6;
+  /* App.css locks html/body/#root to the window (overflow: hidden) for the
+     workspace layout, so the landing page must scroll itself. */
+  height: 100vh;
   overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }
 
 .lp * {
