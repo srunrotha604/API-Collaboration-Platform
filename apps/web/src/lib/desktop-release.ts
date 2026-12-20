@@ -52,7 +52,10 @@ interface GitHubRelease {
 
 export async function getLatestDesktopRelease(): Promise<DesktopRelease | null> {
   "use cache";
-  cacheLife("hours");
+  // Refresh every 5 minutes, and never serve links older than 15 minutes: with
+  // the "hours" preset a quiet page kept handing out an old installer for up
+  // to a day after a release. At most 12 GitHub API calls an hour (limit: 60).
+  cacheLife({ stale: 300, revalidate: 300, expire: 900 });
 
   try {
     const res = await fetch(LATEST_RELEASE_API, {
