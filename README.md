@@ -7,7 +7,7 @@ A real-time API collaboration platform for development teams — build, test, an
 | Layer | Technology |
 |---|---|
 | Web | Next.js 15 + TypeScript + Tailwind CSS |
-| Desktop | Tauri 2 + React *(Phase 8)* |
+| Desktop | Tauri 2 + React |
 | Backend | ASP.NET Core .NET 10 |
 | Real-time | SignalR |
 | Database | MySQL 8.4 |
