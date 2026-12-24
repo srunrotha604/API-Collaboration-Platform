@@ -8,12 +8,12 @@ import {
 } from "react";
 
 import type { CurrentUser, LoginRequest } from "@apihub/api-client";
+import { setUnauthorizedHandler, tokenManager } from "../../lib/api";
 import {
   desktopLogin,
   desktopLogout,
   restoreDesktopSession,
 } from "../../lib/desktop-auth";
-import { setUnauthorizedHandler, tokenManager } from "../../lib/api";
 import { notificationConnection } from "../../notifications/notification-connection";
 
 const HUB_URL = `${import.meta.env.VITE_API_URL ?? "http://localhost:8080"}/hubs/workspaces`;

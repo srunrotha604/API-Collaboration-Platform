@@ -10,6 +10,7 @@ import { cacheManager } from "../cache/cache-manager";
 import { CommandPalette } from "../components/commands/CommandPalette";
 import { Header } from "../components/layout/Header";
 import { Sidebar } from "../components/layout/Sidebar";
+import { UpdateBanner } from "../components/layout/UpdateBanner";
 import { GlobalSearch } from "../components/search/GlobalSearch";
 import { CommandProvider } from "../contexts/CommandContext";
 import {
@@ -26,15 +27,14 @@ import { WorkspaceProvider } from "../contexts/WorkspaceContext";
 import { WorkspaceSyncProvider } from "../contexts/WorkspaceSyncContext";
 import { DesktopAuthScreen } from "../features/auth/DesktopAuthScreen";
 import { LandingPage } from "../features/landing/LandingPage";
-import { UpdateBanner } from "../components/layout/UpdateBanner";
 import { WorkspacePage } from "../features/workspace/WorkspacePage";
 import { AcceptInvitation } from "../features/workspaces/AcceptInvitation";
 import { CreateWorkspaceForm } from "../features/workspaces/CreateWorkspaceForm";
 import { workspaceMemberService, workspaceService } from "../lib/api";
 import { initializeDeepLinks } from "../lib/deep-link";
 import { networkService } from "../network/network.service";
-import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
 import { updateService } from "../services/app/update.service";
+import { performanceMonitor } from "../services/diagnostics/performance-monitor.service";
 import { dataIntegrityService } from "../services/storage/data-integrity.service";
 import { migrationManager } from "../services/storage/migration-manager.service";
 import { loadSettings } from "../settings/settings.storage";
@@ -100,7 +100,6 @@ function useMigrationSetup() {
 
 function useStartupUpdateCheck() {
   useEffect(() => {
-    // Delay 10 s so the update check doesn't compete with app startup I/O.
     const timer = setTimeout(() => {
       const { updates } = loadSettings();
       if (updates.autoCheck && updateService.getUpdateStatus() === "idle") {
@@ -172,7 +171,6 @@ export default function App() {
     } finally {
       setWorkspacesLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   useEffect(() => {
@@ -206,7 +204,6 @@ export default function App() {
       prevUserIdRef.current = user.userId;
       void loadWorkspaces();
     } else if (prevUserIdRef.current) {
-      // User logged out — clear their cached data
       void cacheManager.clearUserCache(prevUserIdRef.current).catch(() => {/* non-critical */});
       prevUserIdRef.current = null;
     }
